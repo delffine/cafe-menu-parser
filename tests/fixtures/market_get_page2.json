@@ -1,0 +1,30 @@
+{
+  "response": {
+    "count": 3,
+    "items": [
+      {
+        "id": 103,
+        "owner_id": -464371,
+        "title": "Круассан с миндалём",
+        "description": "Слоёный круассан с миндальным кремом",
+        "price": {
+          "amount": "15000",
+          "currency": {"id": 643, "name": "RUB", "title": "₽"},
+          "old_amount": "0",
+          "text": "150 ₽"
+        },
+        "weight": 0,
+        "category": {"id": 0, "name": ""},
+        "image": {
+          "id": "103",
+          "url": "https://sun9.userapi.com/croissant_cover.jpg",
+          "width": 900,
+          "height": 600
+        },
+        "photos": [],
+        "albums_ids": [],
+        "availability": 2
+      }
+    ]
+  }
+}

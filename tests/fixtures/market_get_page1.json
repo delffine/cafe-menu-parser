@@ -1,0 +1,80 @@
+{
+  "response": {
+    "count": 3,
+    "items": [
+      {
+        "id": 101,
+        "owner_id": -464371,
+        "title": "Латте",
+        "description": "Эспрессо с подогретым молоком и лёгкой пенкой",
+        "price": {
+          "amount": "25000",
+          "currency": {"id": 643, "name": "RUB", "title": "₽"},
+          "discount_rate": 0,
+          "old_amount": "0",
+          "text": "250 ₽"
+        },
+        "dimensions": {"width": 0, "height": 0, "length": 0},
+        "weight": 300,
+        "category": {
+          "id": 1,
+          "name": "Кофе",
+          "section": {"id": 1, "name": "Напитки"}
+        },
+        "image": {
+          "id": "101",
+          "url": "https://sun9.userapi.com/latte_cover.jpg",
+          "width": 1200,
+          "height": 800
+        },
+        "thumb_photo": "https://sun9.userapi.com/latte_thumb.jpg",
+        "photos": [
+          {
+            "id": 9001,
+            "album_id": -64,
+            "owner_id": -464371,
+            "date": 1700000000,
+            "sizes": [
+              {"type": "s", "url": "https://sun9.userapi.com/latte_100.jpg", "width": 100, "height": 67},
+              {"type": "x", "url": "https://sun9.userapi.com/latte_1200.jpg", "width": 1200, "height": 800}
+            ],
+            "photo_50": "https://sun9.userapi.com/latte_50.jpg",
+            "photo_100": "https://sun9.userapi.com/latte_100.jpg",
+            "photo_600": "https://sun9.userapi.com/latte_600.jpg",
+            "photo_1200": "https://sun9.userapi.com/latte_1200.jpg"
+          }
+        ],
+        "albums_ids": [10],
+        "availability": 0,
+        "is_favorite": false,
+        "sku": ""
+      },
+      {
+        "id": 102,
+        "owner_id": -464371,
+        "title": "Чизкейк «Нью-Йорк»",
+        "description": "Классический сливочный чизкейк на песочной основе",
+        "price": {
+          "amount": "32000",
+          "currency": {"id": 643, "name": "RUB", "title": "₽"},
+          "discount_rate": 20,
+          "old_amount": "40000",
+          "text": "320 ₽"
+        },
+        "weight": 150,
+        "category": {"id": 2, "name": "Десерты"},
+        "photos": [
+          {
+            "id": 9002,
+            "sizes": [
+              {"type": "s", "url": "https://sun9.userapi.com/cheesecake_400.jpg", "width": 400, "height": 300},
+              {"type": "x", "url": "https://sun9.userapi.com/cheesecake_800.jpg", "width": 800, "height": 600}
+            ]
+          }
+        ],
+        "albums_ids": [20],
+        "availability": 0
+      }
+    ]
+  }
+}

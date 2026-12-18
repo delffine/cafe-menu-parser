@@ -1,0 +1,29 @@
+# секреты
+.env
+
+# сгенерированные данные
+data/menus/*.json
+data/reports/*
+data/images/*
+data/logs/*
+!data/menus/.gitkeep
+!data/reports/.gitkeep
+!data/images/.gitkeep
+!data/logs/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# артефакты сборки и самопроверки
+CafeMenuParser.exe
+self_test_report.json
+
+# личное / служебное
+claude_start.bat

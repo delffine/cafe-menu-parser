@@ -1,0 +1,19 @@
+{
+  "response": {
+    "groups": [
+      {
+        "id": 464371,
+        "name": "Surf Coffee®",
+        "screen_name": "surfcoffee",
+        "is_closed": 0,
+        "type": "page",
+        "photo_50": "https://sun7-7.userapi.com/s/v1/ig2/avatar_50.jpg",
+        "photo_100": "https://sun7-7.userapi.com/s/v1/ig2/avatar_100.jpg",
+        "photo_200": "https://sun7-7.userapi.com/s/v1/ig2/avatar.jpg",
+        "description": "Кофейня у моря: спешелти-кофе и свежая выпечка",
+        "members_count": 20083,
+        "market": {"enabled": 1, "type": "basic", "currency": {"id": 643, "name": "RUB", "title": "₽"}}
+      }
+    ]
+  }
+}

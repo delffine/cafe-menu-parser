@@ -1,0 +1,29 @@
+{
+  "response": {
+    "count": 2,
+    "items": [
+      {
+        "id": 10,
+        "owner_id": -464371,
+        "title": "Напитки",
+        "photo": {
+          "id": 1,
+          "photo_50": "https://sun9.userapi.com/album_10.jpg"
+        },
+        "is_main": true,
+        "count": 2
+      },
+      {
+        "id": 20,
+        "owner_id": -464371,
+        "title": "Десерты",
+        "photo": {
+          "id": 2,
+          "photo_50": "https://sun9.userapi.com/album_20.jpg"
+        },
+        "is_main": false,
+        "count": 1
+      }
+    ]
+  }
+}
