@@ -857,11 +857,14 @@ class CafeParserApp:
 
             tree.heading("dish", text="Блюдо", anchor="w")
             tree.heading("avg", text="Средняя цена", anchor="center")
-            tree.column("dish", width=260, minwidth=150, anchor="w", stretch=False)
-            tree.column("avg", width=140, minwidth=110, anchor="center", stretch=False)
+            # ширины колонок подгоняем под окно, чтобы «Средняя цена» была видна без прокрутки
+            dish_width, avg_width, available = 230, 130, 1240
+            venue_width = max(110, min(160, (available - dish_width - avg_width) // max(1, len(venues))))
+            tree.column("dish", width=dish_width, minwidth=150, anchor="w", stretch=False)
+            tree.column("avg", width=avg_width, minwidth=110, anchor="center", stretch=False)
             for venue, col in zip(venues, venue_cols):
                 tree.heading(col, text=venue["name"], anchor="center")
-                tree.column(col, width=160, minwidth=110, anchor="center", stretch=False)
+                tree.column(col, width=venue_width, minwidth=110, anchor="center", stretch=False)
 
             for index, row in enumerate(table["rows"]):
                 iid = f"p{index}"

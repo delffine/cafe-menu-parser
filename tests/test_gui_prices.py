@@ -140,3 +140,26 @@ def test_prices_tab_reload_picks_up_new_report(tk_root, tmp_settings):
     app.reload_prices()
     assert len(app.price_tree.get_children("")) == 2
     assert list(app.price_sort_combo["values"])[1:] == ["Шаурма с курицей", "Пицца Пепперони"]
+
+
+def test_prices_tab_columns_fit_window_for_many_venues(tk_root, tmp_settings):
+    report = make_report()
+    report["venues"] = [
+        {"rank": i + 1, "name": f"Кафе {i + 1}", "screen_name": f"v{i}"} for i in range(8)
+    ]
+    report["common_dishes"] = [{
+        "name": "Борщ",
+        "matches": {
+            f"v{i}": {"price": float(300 + i), "price_text": f"{300 + i} ₽", "weight_grams": 300}
+            for i in range(8)
+        },
+    }]
+    write_report(tmp_settings, report)
+    app = gui_app.CafeParserApp(tk_root, tmp_settings)
+    tree = app.price_tree
+    widths = [int(tree.column(col, "width")) for col in tree["columns"]]
+    # таблица из 8 заведений помещается в окно 1300 px: средняя цена видна без прокрутки
+    assert sum(widths) <= 1260
+    headers, row_values = displayed(app)
+    assert headers[0] == "Блюдо" and headers[-1] == "Средняя цена"
+    assert row_values(app.price_tree.get_children("")[0])[-1] == "303.50 ₽"
