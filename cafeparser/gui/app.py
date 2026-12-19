@@ -94,6 +94,11 @@ class CafeParserApp:
         self._photo_image = None  # держим ссылку на ImageTk.PhotoImage
         self._group_total = 0
         self._groups_started = 0
+        self._price_report: dict | None = None
+        self._price_dish_by_iid: dict[str, str] = {}
+        self._price_venue_cols: dict[str, str] = {}
+        self._price_current_sort: str | None = None
+        self._price_updating = False
 
         root.title(APP_TITLE)
         root.geometry("1300x860")
@@ -103,6 +108,7 @@ class CafeParserApp:
         self._load_groups_into_editor()
         self.reload_menus()
         self.reload_stage2()
+        self.reload_prices()
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self.root.after(80, self._drain_queue)
 
@@ -113,13 +119,16 @@ class CafeParserApp:
         self.notebook.pack(fill="both", expand=True, padx=8, pady=(8, 4))
         self.tab_parse = ttk.Frame(self.notebook, padding=10)
         self.tab_menu = ttk.Frame(self.notebook, padding=10)
+        self.tab_prices = ttk.Frame(self.notebook, padding=10)
         self.tab_top = ttk.Frame(self.notebook, padding=10)
         self.notebook.add(self.tab_parse, text="  Парсинг  ")
         self.notebook.add(self.tab_menu, text="  Меню  ")
+        self.notebook.add(self.tab_prices, text="  Цены  ")
         self.notebook.add(self.tab_top, text="  Топ  ")
 
         self._build_parse_tab()
         self._build_menu_tab()
+        self._build_prices_tab()
         self._build_top_tab()
 
         self.status_var = tk.StringVar(value="Готово")
@@ -534,11 +543,13 @@ class CafeParserApp:
             self.status_var.set("Сравнение завершено")
             self._finish_stage2()
             self.reload_stage2()
+            self.reload_prices()
         elif kind == "s2_cancelled":
             self._append_stage2_log("Сравнение остановлено пользователем.", "warn")
             self.status_var.set("Сравнение остановлено")
             self._finish_stage2()
             self.reload_stage2()
+            self.reload_prices()
         elif kind == "s2_failed":
             exc, tb = payload
             self._append_stage2_log(f"ОШИБКА: {exc}", "error")
@@ -759,6 +770,141 @@ class CafeParserApp:
         self.prev_photo_button.configure(state=state)
         self.next_photo_button.configure(state=state)
 
+
+    # ================================================================== вкладка «Цены» (общие блюда)
+
+    def _build_prices_tab(self) -> None:
+        frame = self.tab_prices
+        top = ttk.Frame(frame)
+        top.pack(fill="x", pady=(0, 6))
+        ttk.Button(top, text="⟳  Обновить", command=self.reload_prices).pack(side="left")
+        ttk.Label(top, text="   Сортировать заведения по блюду:").pack(side="left", padx=(18, 0))
+        self.price_sort_var = tk.StringVar(value=model.NO_SORT_LABEL)
+        self.price_sort_combo = ttk.Combobox(
+            top, textvariable=self.price_sort_var, values=[model.NO_SORT_LABEL],
+            state="readonly", width=34,
+        )
+        self.price_sort_combo.pack(side="left", padx=(4, 0))
+        self.price_sort_combo.bind("<<ComboboxSelected>>", lambda _e: self._on_price_sort_selected())
+
+        self.price_hint_var = tk.StringVar(value="")
+        ttk.Label(frame, textvariable=self.price_hint_var, foreground="#555555", wraplength=1200).pack(
+            anchor="w", pady=(0, 6)
+        )
+
+        table_frame = ttk.Frame(frame)
+        table_frame.pack(fill="both", expand=True)
+        table_frame.rowconfigure(0, weight=1)
+        table_frame.columnconfigure(0, weight=1)
+        self.price_tree = ttk.Treeview(table_frame, columns=("dish", "avg"), show="headings", selectmode="browse")
+        vsb = ttk.Scrollbar(table_frame, orient="vertical", command=self.price_tree.yview)
+        hsb = ttk.Scrollbar(table_frame, orient="horizontal", command=self.price_tree.xview)
+        self.price_tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.price_tree.grid(row=0, column=0, sticky="nsew")
+        vsb.grid(row=0, column=1, sticky="ns")
+        hsb.grid(row=1, column=0, sticky="ew")
+        self.price_tree.bind("<<TreeviewSelect>>", self._on_price_select)
+
+    def reload_prices(self) -> None:
+        """Перечитывает отчёт этапа 2 и перестраивает таблицу цен на общие блюда."""
+        self._price_report = model.load_stage2_report(self.settings.reports_dir)
+        names: list[str] = []
+        for concept in (self._price_report or {}).get("common_dishes") or []:
+            if isinstance(concept, dict):
+                name = str(concept.get("name") or "").strip()
+                if name and name not in names:
+                    names.append(name)
+        self.price_sort_combo.configure(values=[model.NO_SORT_LABEL] + names)
+        current = self.price_sort_var.get()
+        sort_by = current if current in names else None
+        self._render_price_table(sort_by)
+
+    def _render_price_table(self, sort_by: str | None = None) -> None:
+        table = model.build_price_table(self._price_report, sort_by=sort_by)
+        self._price_updating = True
+        try:
+            tree = self.price_tree
+            tree.delete(*tree.get_children())
+            self._price_dish_by_iid = {}
+            self._price_venue_cols = {}
+            self._price_current_sort = table.get("sort_by")
+            self.price_sort_var.set(table.get("sort_by") or model.NO_SORT_LABEL)
+
+            if not table["rows"]:
+                if self._price_report is None:
+                    self.price_hint_var.set(
+                        "Отчёт этапа 2 ещё не сформирован — запустите сравнение на вкладке «Топ», "
+                        "чтобы найти общие блюда и сравнить цены."
+                    )
+                else:
+                    self.price_hint_var.set(
+                        "В отчёте нет общих блюд — запустите сравнение с ИИ на вкладке «Топ»."
+                    )
+                tree.configure(columns=("dish", "avg"), displaycolumns=("dish", "avg"))
+                tree.heading("dish", text="Блюдо", anchor="w")
+                tree.heading("avg", text="Средняя цена", anchor="center")
+                tree.column("dish", width=260, minwidth=140, anchor="w", stretch=False)
+                tree.column("avg", width=140, minwidth=110, anchor="center", stretch=False)
+                return
+
+            venues = table["venues"]
+            venue_cols = [f"v{index}" for index in range(len(venues))]
+            for venue, col in zip(venues, venue_cols):
+                self._price_venue_cols[venue["key"]] = col
+            columns = ["dish", *venue_cols, "avg"]
+            display = ["dish", *[self._price_venue_cols[venue["key"]] for venue in venues], "avg"]
+            tree.configure(columns=columns, displaycolumns=display)
+
+            tree.heading("dish", text="Блюдо", anchor="w")
+            tree.heading("avg", text="Средняя цена", anchor="center")
+            tree.column("dish", width=260, minwidth=150, anchor="w", stretch=False)
+            tree.column("avg", width=140, minwidth=110, anchor="center", stretch=False)
+            for venue, col in zip(venues, venue_cols):
+                tree.heading(col, text=venue["name"], anchor="center")
+                tree.column(col, width=160, minwidth=110, anchor="center", stretch=False)
+
+            for index, row in enumerate(table["rows"]):
+                iid = f"p{index}"
+                values = (
+                    [row["name"]]
+                    + [row["cells"].get(venue["key"], model.PRICE_NONE) for venue in venues]
+                    + [row["average_text"]]
+                )
+                tree.insert("", "end", iid=iid, values=values)
+                self._price_dish_by_iid[iid] = row["name"]
+
+            if table["sort_by"]:
+                self.price_hint_var.set(
+                    f"Сортировка: заведения по цене блюда «{table['sort_by']}» — от дешёвой к дорогой. "
+                    "Выберите другую строку или сбросьте сортировку в списке выше."
+                )
+                for iid, dish_name in self._price_dish_by_iid.items():
+                    if dish_name == table["sort_by"]:
+                        tree.selection_set(iid)
+                        tree.see(iid)
+                        break
+            else:
+                self.price_hint_var.set(
+                    "Кликните по строке с блюдом, чтобы отсортировать заведения по его цене "
+                    "(от дешёвой к дорогой); колонка «Средняя цена» всегда последняя."
+                )
+        finally:
+            self._price_updating = False
+
+    def _on_price_sort_selected(self) -> None:
+        value = self.price_sort_var.get()
+        self._render_price_table(None if value == model.NO_SORT_LABEL else value)
+
+    def _on_price_select(self, _event=None) -> None:
+        if self._price_updating:
+            return
+        selection = self.price_tree.selection()
+        if not selection:
+            return
+        dish_name = self._price_dish_by_iid.get(selection[0])
+        if not dish_name or dish_name == self._price_current_sort:
+            return
+        self._render_price_table(dish_name)
 
     # ================================================================== вкладка «Топ» (этап 2)
 
@@ -1015,6 +1161,8 @@ def run_self_test(
         "photo_counter": app.photo_counter_var.get(),
         "stage2_loaded": app._stage2_report is not None,
         "stage2_venues": len((app._stage2_report or {}).get("venues") or []),
+        "price_rows": len(app.price_tree.get_children("")),
+        "price_venues": len(app._price_venue_cols),
         "screenshot": screenshot_path,
         "screenshot_error": screenshot_error,
     }

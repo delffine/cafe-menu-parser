@@ -289,6 +289,120 @@ def stage2_table_rows(report: dict[str, Any]) -> list[dict[str, str]]:
     return rows
 
 
+# ====================================================================== вкладка «Цены»: общие блюда
+
+PRICE_NONE = "—"
+NO_SORT_LABEL = "— без сортировки —"
+
+
+def format_price_cell(price: Any, weight: Any = None, price_text: Any = None) -> str:
+    """Текст ячейки таблицы цен: «250 ₽ (350 г)»; без цены — «—»."""
+    if price is None or isinstance(price, bool):
+        return PRICE_NONE
+    try:
+        value = float(price)
+    except (TypeError, ValueError):
+        return PRICE_NONE
+    text = str(price_text).strip() if price_text else ""
+    if not text:
+        text = format_price({"price": value, "currency": "RUB"})
+    if weight not in (None, ""):
+        try:
+            grams = int(round(float(weight)))
+        except (TypeError, ValueError):
+            grams = None
+        if grams is not None and grams > 0:
+            text += f" ({grams} г)"
+    return text
+
+
+def build_price_table(report: dict[str, Any] | None, sort_by: str | None = None) -> dict[str, Any]:
+    """Таблица цен на общие блюда из отчёта этапа 2.
+
+    Возвращает {"venues": [{"key", "name"}], "rows": [{"name", "cells", "prices",
+    "average", "average_text"}], "sort_by"}. Заведения упорядочены как в отчёте (по рейтингу);
+    при sort_by — по цене указанного блюда по возрастанию (заведения без цены — в конце,
+    исходный порядок сохраняется). Средняя цена считается по заведениям с известной ценой,
+    без веса.
+    """
+    if not isinstance(report, dict):
+        return {"venues": [], "rows": [], "sort_by": None}
+    venues: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for venue in report.get("venues") or []:
+        if not isinstance(venue, dict):
+            continue
+        key = str(venue.get("screen_name") or "").strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        venues.append({"key": key, "name": str(venue.get("name") or key)})
+    concepts = [item for item in (report.get("common_dishes") or []) if isinstance(item, dict)]
+    for concept in concepts:
+        matches = concept.get("matches")
+        if not isinstance(matches, dict):
+            continue
+        for raw_key in matches:
+            key = str(raw_key).strip()
+            if key and key not in seen:
+                seen.add(key)
+                venues.append({"key": key, "name": key})
+
+    rows: list[dict[str, Any]] = []
+    for concept in concepts:
+        name = str(concept.get("name") or "").strip() or "Без названия"
+        matches = concept.get("matches") if isinstance(concept.get("matches"), dict) else {}
+        cells: dict[str, str] = {}
+        prices: dict[str, float | None] = {}
+        known: list[float] = []
+        for venue in venues:
+            key = venue["key"]
+            match = matches.get(key)
+            price: float | None = None
+            if isinstance(match, dict):
+                raw_price = match.get("price")
+                if raw_price is not None and not isinstance(raw_price, bool):
+                    try:
+                        price = float(raw_price)
+                    except (TypeError, ValueError):
+                        price = None
+                cells[key] = format_price_cell(price, match.get("weight_grams"), match.get("price_text"))
+            else:
+                cells[key] = PRICE_NONE
+            prices[key] = price
+            if price is not None:
+                known.append(price)
+        average = round(sum(known) / len(known), 2) if known else None
+        rows.append(
+            {
+                "name": name,
+                "cells": cells,
+                "prices": prices,
+                "average": average,
+                "average_text": format_price_cell(average) if average is not None else PRICE_NONE,
+            }
+        )
+
+    ordered = list(venues)
+    sort_name: str | None = None
+    if sort_by:
+        wanted = str(sort_by).strip().lower()
+        target = next((row for row in rows if row["name"].strip().lower() == wanted), None)
+        if target is not None:
+            sort_name = target["name"]
+            price_map = target["prices"]
+            indexed = list(enumerate(venues))
+            indexed.sort(
+                key=lambda pair: (
+                    price_map.get(pair[1]["key"]) is None,
+                    price_map.get(pair[1]["key"]) if price_map.get(pair[1]["key"]) is not None else 0.0,
+                    pair[0],
+                )
+            )
+            ordered = [venue for _index, venue in indexed]
+    return {"venues": ordered, "rows": rows, "sort_by": sort_name}
+
+
 def stage2_venue_details(report: dict[str, Any], screen_name: str) -> str:
     """Подробная расшифровка отчёта по одному заведению (для панели справа)."""
     venues = report.get("venues") or []

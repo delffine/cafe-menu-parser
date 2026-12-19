@@ -172,3 +172,104 @@ def test_format_event_styles_and_text():
     assert style == "error" and "Access denied" in text
     text, style = model.format_event(ProgressEvent("fatal", "x", "boom"), "12:00:05")
     assert style == "error"
+
+
+# ---------- таблица цен на общие блюда ----------
+
+
+def price_report():
+    return {
+        "venues": [
+            {"rank": 1, "name": "Кафе Бета", "screen_name": "beta"},
+            {"rank": 2, "name": "Кафе Альфа", "screen_name": "alpha"},
+            {"rank": 3, "name": "Кафе Гамма", "screen_name": "gamma"},
+        ],
+        "common_dishes": [
+            {"name": "Шаурма с курицей", "matches": {
+                "alpha": {"title": "Шаурма", "price": 300.0, "price_text": "300 ₽", "weight_grams": 300},
+                "beta": {"title": "ШАУРМА КЛАССИЧЕСКАЯ", "price": 250.0, "price_text": "250 ₽", "weight_grams": 350},
+                "gamma": {"title": "Шаурма", "price": 280.0, "price_text": "280 ₽", "weight_grams": None},
+            }},
+            {"name": "Пицца Пепперони", "matches": {
+                "alpha": {"title": "Пепперони", "price": 600.0, "price_text": "600 ₽", "weight_grams": 600},
+                "beta": {"title": "ПЕППЕРОНИ", "price": 550.0, "price_text": "550 ₽", "weight_grams": 550},
+            }},
+            {"name": "Кола", "matches": {
+                "gamma": {"title": "Кола", "price": None, "price_text": None, "weight_grams": 500},
+            }},
+        ],
+    }
+
+
+def test_format_price_cell_combines_price_and_weight():
+    assert model.format_price_cell(250.0, 350, "250 ₽") == "250 ₽ (350 г)"
+    assert model.format_price_cell(280.0, None, "280 ₽") == "280 ₽"
+    assert model.format_price_cell(150.0, None, None) == "150 ₽"
+    assert model.format_price_cell(None, 300, "300 ₽") == "—"
+    assert model.format_price_cell(None, None, None) == "—"
+    assert model.format_price_cell(1200.0, "100", None) == "1 200 ₽ (100 г)"
+
+
+def test_build_price_table_default_order_cells_and_average():
+    table = model.build_price_table(price_report())
+    assert [v["key"] for v in table["venues"]] == ["beta", "alpha", "gamma"]
+    assert [v["name"] for v in table["venues"]] == ["Кафе Бета", "Кафе Альфа", "Кафе Гамма"]
+    assert table["sort_by"] is None
+
+    rows = {r["name"]: r for r in table["rows"]}
+    assert list(rows) == ["Шаурма с курицей", "Пицца Пепперони", "Кола"]
+    assert rows["Шаурма с курицей"]["cells"] == {
+        "beta": "250 ₽ (350 г)",
+        "alpha": "300 ₽ (300 г)",
+        "gamma": "280 ₽",
+    }
+    assert rows["Шаурма с курицей"]["average"] == 276.67
+    assert rows["Шаурма с курицей"]["average_text"] == "276.67 ₽"
+
+    assert rows["Пицца Пепперони"]["cells"]["gamma"] == "—"
+    assert rows["Пицца Пепперони"]["average"] == 575.0
+    assert rows["Пицца Пепперони"]["average_text"] == "575 ₽"
+
+    assert rows["Кола"]["cells"] == {"beta": "—", "alpha": "—", "gamma": "—"}
+    assert rows["Кола"]["average"] is None and rows["Кола"]["average_text"] == "—"
+
+
+def test_build_price_table_sorts_venues_by_dish_price_ascending():
+    table = model.build_price_table(price_report(), sort_by="Шаурма с курицей")
+    assert [v["key"] for v in table["venues"]] == ["beta", "gamma", "alpha"]  # 250, 280, 300
+    assert table["sort_by"] == "Шаурма с курицей"
+    row = next(r for r in table["rows"] if r["name"] == "Шаурма с курицей")
+    assert row["average"] == 276.67  # средняя не зависит от сортировки
+
+    # у «Пиццы Пепперони» нет цены у Гаммы — она в конце
+    table = model.build_price_table(price_report(), sort_by="Пицца Пепперони")
+    assert [v["key"] for v in table["venues"]] == ["beta", "alpha", "gamma"]
+
+    # сортировка по названию без учёта регистра
+    table = model.build_price_table(price_report(), sort_by="  шаурма С КУРИЦЕЙ ")
+    assert table["sort_by"] == "Шаурма с курицей"
+    assert [v["key"] for v in table["venues"]] == ["beta", "gamma", "alpha"]
+
+    # неизвестное блюдо — порядок по умолчанию
+    table = model.build_price_table(price_report(), sort_by="Нет такого")
+    assert [v["key"] for v in table["venues"]] == ["beta", "alpha", "gamma"]
+    assert table["sort_by"] is None
+
+
+def test_build_price_table_handles_empty_and_foreign_venues():
+    assert model.build_price_table(None) == {"venues": [], "rows": [], "sort_by": None}
+    table = model.build_price_table({"venues": [], "common_dishes": []})
+    assert table == {"venues": [], "rows": [], "sort_by": None}
+    # заведение только в matches (нет в venues отчёта) добавляется колонкой
+    table = model.build_price_table({
+        "venues": [{"name": "Кафе", "screen_name": "cafe"}],
+        "common_dishes": [{"name": "Борщ", "matches": {
+            "cafe": {"price": 300.0, "price_text": "300 ₽", "weight_grams": None},
+            "extra": {"price": 250.0, "price_text": "250 ₽", "weight_grams": 350},
+        }}],
+    })
+    assert [v["key"] for v in table["venues"]] == ["cafe", "extra"]
+    assert table["venues"][1]["name"] == "extra"
+    row = table["rows"][0]
+    assert row["cells"] == {"cafe": "300 ₽", "extra": "250 ₽ (350 г)"}
+    assert row["average"] == 275.0
