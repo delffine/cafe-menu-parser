@@ -1,0 +1,311 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1240" viewBox="0 0 1640 1240">
+  <defs>
+    <filter id="cardShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2.5" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: 'Segoe UI', 'Inter', Arial, sans-serif; }
+    .gt { font-size: 15px; font-weight: 700; fill: #475569; letter-spacing: 1.2px; }
+    .gt2 { font-size: 15px; font-weight: 700; fill: #334155; letter-spacing: .6px; }
+    .hint { font-size: 12px; fill: #64748b; }
+    .stage { font-size: 13px; font-weight: 700; letter-spacing: .7px; }
+    .sub { font-size: 12px; font-weight: 600; fill: #475569; letter-spacing: .8px; }
+    .card-title { font-size: 14.5px; font-weight: 700; fill: #0f172a; }
+    .card-title-s { font-size: 13px; font-weight: 700; fill: #0f172a; }
+    .card-text { font-size: 11.5px; fill: #475569; }
+    .card-text-s { font-size: 11px; fill: #475569; }
+    .blue-title { font-size: 14px; font-weight: 700; fill: #ffffff; }
+    .blue-text { font-size: 11.5px; fill: #dbeafe; }
+    .green-title { font-size: 14px; font-weight: 700; fill: #065f46; }
+    .purple-title { font-size: 14.5px; font-weight: 700; fill: #6b21a8; }
+    .pv-title { font-size: 16px; font-weight: 700; fill: #ffffff; }
+    .pv-sub { font-size: 12.5px; fill: #e9d5ff; }
+    .pv-head { font-size: 12px; font-weight: 700; fill: #ddd6fe; }
+    .pv-text { font-size: 11.5px; fill: #f3e8ff; }
+    .pv-small { font-size: 11px; fill: #ede9fe; }
+    .label { font-size: 10.5px; fill: #64748b; }
+    .label-purple { font-size: 11px; fill: #7e22ce; }
+    .note-title { font-size: 12px; font-weight: 700; fill: #7e22ce; }
+    .note-text { font-size: 11.5px; fill: #475569; }
+  </style>
+
+  <rect x="0" y="0" width="1640" height="1240" fill="#ffffff"/>
+
+  <!-- ================= контейнеры ================= -->
+  <rect x="40" y="28" width="1120" height="196" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="40" y="248" width="1120" height="962" rx="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="1190" y="28" width="410" height="1182" rx="16" fill="#faf5ff" stroke="#a855f7" stroke-width="1.2"/>
+
+  <rect x="64" y="298" width="1072" height="272" rx="14" fill="#f5f8ff" stroke="#3b82f6" stroke-width="1.2"/>
+  <rect x="64" y="600" width="1072" height="132" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <rect x="64" y="764" width="1072" height="246" rx="14" fill="#f5f8ff" stroke="#3b82f6" stroke-width="1.2"/>
+  <rect x="64" y="1034" width="1072" height="156" rx="14" fill="#f0fdf4" stroke="#059669" stroke-width="1.2"/>
+
+  <!-- ================= заголовки групп ================= -->
+  <text x="64" y="56" class="gt">ИСТОЧНИКИ</text>
+  <text x="64" y="282" class="gt2">ПРИЛОЖЕНИЕ CAFE_PARSER</text>
+  <text x="1136" y="281" class="hint" text-anchor="end">Python 3.11+ · Windows · CLI + tkinter</text>
+  <text x="1216" y="58" class="gt" style="fill:#7e22ce">ВНЕШНИЕ API</text>
+  <text x="1574" y="58" class="hint" text-anchor="end">HTTPS · ключи в .env</text>
+
+  <text x="84" y="326" class="stage" fill="#1d4ed8">ЭТАП 1 — СБОР ДАННЫХ</text>
+  <text x="1116" y="326" class="hint" text-anchor="end">run_stage1.py · вкладка «Парсинг»</text>
+  <text x="84" y="626" class="sub">ДАННЫЕ (data/)</text>
+  <text x="84" y="792" class="stage" fill="#1d4ed8">ЭТАП 2 — СРАВНЕНИЕ</text>
+  <text x="1116" y="792" class="hint" text-anchor="end">run_stage2.py · вкладка «Топ» · --no-ai — расчёт без ИИ</text>
+  <text x="84" y="1060" class="stage" fill="#047857">ИНТЕРФЕЙС · tkinter</text>
+  <text x="1116" y="1060" class="hint" text-anchor="end">CafeMenuParser.exe · build_exe.py (PyInstaller)</text>
+
+  <!-- ================= стрелки ================= -->
+  <!-- источники → приложение -->
+  <path d="M 192 204 V 242" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 464 204 V 242" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 736 204 V 242" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 1008 204 V 242" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- runner → storage → images -->
+  <path d="M 514 381 H 530" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 804 381 H 820" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- runner → парсеры -->
+  <path d="M 299 420 V 436" fill="none" stroke="#64748b" stroke-width="1.6"/>
+  <path d="M 248 436 H 936" fill="none" stroke="#64748b" stroke-width="1.6"/>
+  <path d="M 248 436 V 452" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 592 436 V 452" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 936 436 V 452" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- этап 1 → данные → этап 2 -->
+  <path d="M 592 570 V 594" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 244 716 V 758" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- конвейер этапа 2 -->
+  <path d="M 290 862 H 306" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 544 862 H 560" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 838 862 H 854" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <path d="M 702 914 V 930" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <!-- ВК-парсер → VK API -->
+  <path d="M 248 562 V 582 Q 248 590 256 590 H 1162 Q 1170 590 1170 582 V 158 Q 1170 150 1178 150 H 1212"
+        fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <!-- ИИ-парсер файлов → PlusVibe (с разрывом на пересечении с линией VK API) -->
+  <path d="M 1100 510 H 1160" fill="none" stroke="#64748b" stroke-width="1.6"/>
+  <path d="M 1182 510 H 1212" fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <!-- этап 2 → PlusVibe -->
+  <path d="M 1116 961 H 1162 Q 1170 961 1170 953 V 653 Q 1170 645 1178 645 H 1212"
+        fill="none" stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <!-- данные → интерфейс (пунктир) -->
+  <path d="M 64 668 H 52 V 1096 H 60" fill="none" stroke="#94a3b8" stroke-width="1.5"
+        stroke-dasharray="6 5" marker-end="url(#arrow)"/>
+
+  <!-- ================= карточки: источники ================= -->
+  <g filter="url(#cardShadow)">
+    <rect x="64" y="76" width="256" height="128" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="336" y="76" width="256" height="128" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="608" y="76" width="256" height="128" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="880" y="76" width="256" height="128" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  </g>
+  <text x="192" y="106" class="card-title" text-anchor="middle">ВКонтакте</text>
+  <text x="192" y="130" class="card-text" text-anchor="middle">сообщества, раздел «Товары»</text>
+  <text x="192" y="150" class="card-text" text-anchor="middle">market.get · market.getAlbums</text>
+  <text x="192" y="170" class="card-text" text-anchor="middle">groups.getById</text>
+  <text x="192" y="190" class="card-text" text-anchor="middle">токен VK_USER_TOKEN (права market)</text>
+
+  <text x="464" y="106" class="card-title" text-anchor="middle">Сайты заведений</text>
+  <text x="464" y="130" class="card-text" text-anchor="middle">HTML-страницы меню и каталога</text>
+  <text x="464" y="150" class="card-text" text-anchor="middle">JSON-LD · __NEXT_DATA__</text>
+  <text x="464" y="170" class="card-text" text-anchor="middle">микроразметка · HTML-карточки</text>
+  <text x="464" y="190" class="card-text" text-anchor="middle">пагинация и API SPA</text>
+
+  <text x="736" y="106" class="card-title" text-anchor="middle">Картинки и PDF меню</text>
+  <text x="736" y="130" class="card-text" text-anchor="middle">JPG · PNG · WebP · GIF · BMP · TIFF</text>
+  <text x="736" y="150" class="card-text" text-anchor="middle">PDF → страницы (pypdfium2, 160 DPI)</text>
+  <text x="736" y="170" class="card-text" text-anchor="middle">распознавание моделью ИИ (vision)</text>
+  <text x="736" y="190" class="card-text" text-anchor="middle">→ JSON: раздел, блюдо, цена, вес</text>
+
+  <text x="1008" y="106" class="card-title" text-anchor="middle">groups.txt</text>
+  <text x="1008" y="130" class="card-text" text-anchor="middle">список источников и секций</text>
+  <text x="1008" y="150" class="card-text" text-anchor="middle">[Заведение] → vk · web · menu</text>
+  <text x="1008" y="170" class="card-text" text-anchor="middle">можно несколько источников</text>
+  <text x="1008" y="190" class="card-text" text-anchor="middle">menu_pic/ — файлы меню</text>
+
+  <!-- ================= этап 1 ================= -->
+  <g filter="url(#cardShadow)">
+    <rect x="84" y="342" width="430" height="78" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="534" y="342" width="270" height="78" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="824" y="342" width="292" height="78" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  </g>
+  <text x="299" y="366" class="card-title" text-anchor="middle">runner.py</text>
+  <text x="299" y="388" class="card-text" text-anchor="middle">задания VenueTask · выбор парсера по типу источника</text>
+  <text x="299" y="405" class="card-text" text-anchor="middle">сбор меню · объединение источников (multi) · отчёт RunReport</text>
+
+  <text x="669" y="366" class="card-title" text-anchor="middle">storage.py</text>
+  <text x="669" y="388" class="card-text" text-anchor="middle">атомарная запись JSON</text>
+  <text x="669" y="405" class="card-text" text-anchor="middle">save_menu · write_index · index.json</text>
+
+  <text x="970" y="366" class="card-title" text-anchor="middle">images.py</text>
+  <text x="970" y="388" class="card-text" text-anchor="middle">лучший размер фото</text>
+  <text x="970" y="405" class="card-text" text-anchor="middle">скачивание → data/images/&lt;заведение&gt;/</text>
+
+  <g filter="url(#cardShadow)">
+    <rect x="84" y="458" width="328" height="104" rx="12" fill="#2563eb"/>
+    <rect x="428" y="458" width="328" height="104" rx="12" fill="#2563eb"/>
+    <rect x="772" y="458" width="328" height="104" rx="12" fill="#2563eb"/>
+  </g>
+  <text x="248" y="484" class="blue-title" text-anchor="middle">menu_parser.py</text>
+  <text x="248" y="505" class="blue-text" text-anchor="middle">ВКонтакте: обход market.get</text>
+  <text x="248" y="521" class="blue-text" text-anchor="middle">товар → Dish: цена, вес, фото</text>
+  <text x="248" y="537" class="blue-text" text-anchor="middle">альбомы → разделы меню</text>
+  <text x="248" y="553" class="blue-text" text-anchor="middle">→ VenueMenu</text>
+
+  <text x="592" y="484" class="blue-title" text-anchor="middle">web/parser.py</text>
+  <text x="592" y="505" class="blue-text" text-anchor="middle">сайты: разделы, пагинация, API SPA</text>
+  <text x="592" y="521" class="blue-text" text-anchor="middle">extract.py: JSON-LD · Next.js</text>
+  <text x="592" y="537" class="blue-text" text-anchor="middle">микроразметка · HTML-карточки</text>
+  <text x="592" y="553" class="blue-text" text-anchor="middle">WebFetcher · dom.py</text>
+
+  <text x="936" y="484" class="blue-title" text-anchor="middle">menu_file_parser.py</text>
+  <text x="936" y="505" class="blue-text" text-anchor="middle">картинки/PDF → JPEG-страницы</text>
+  <text x="936" y="521" class="blue-text" text-anchor="middle">pypdfium2 · 160 DPI · MENU_MAX_PAGES</text>
+  <text x="936" y="537" class="blue-text" text-anchor="middle">ИИ vision (image_url): блюда, цены</text>
+  <text x="936" y="553" class="blue-text" text-anchor="middle">нормализация JSON модели → Dish</text>
+
+  <!-- ================= данные ================= -->
+  <g filter="url(#cardShadow)">
+    <rect x="84" y="644" width="320" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="418" y="644" width="240" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="672" y="644" width="280" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="966" y="644" width="170" height="72" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  </g>
+  <text x="244" y="670" class="card-title-s" text-anchor="middle">data/menus/*.json + index.json</text>
+  <text x="244" y="690" class="card-text-s" text-anchor="middle">единый формат VenueMenu: ВК · сайт · ИИ · multi</text>
+  <text x="244" y="706" class="card-text-s" text-anchor="middle">schema_version · source · stats · dishes</text>
+
+  <text x="538" y="670" class="card-title-s" text-anchor="middle">data/images/</text>
+  <text x="538" y="690" class="card-text-s" text-anchor="middle">&lt;заведение&gt;/&lt;id&gt;_&lt;номер&gt;.&lt;ext&gt;</text>
+  <text x="538" y="706" class="card-text-s" text-anchor="middle">фото блюд: jpg · png · webp</text>
+
+  <text x="812" y="670" class="card-title-s" text-anchor="middle">data/reports/</text>
+  <text x="812" y="690" class="card-text-s" text-anchor="middle">stage2_latest.json · .md</text>
+  <text x="812" y="706" class="card-text-s" text-anchor="middle">рейтинг, баллы, общие блюда</text>
+
+  <text x="1051" y="670" class="card-title-s" text-anchor="middle">data/logs/</text>
+  <text x="1051" y="690" class="card-text-s" text-anchor="middle">parser.log</text>
+  <text x="1051" y="706" class="card-text-s" text-anchor="middle">журнал запусков</text>
+
+  <!-- ================= этап 2 ================= -->
+  <g filter="url(#cardShadow)">
+    <rect x="84" y="810" width="206" height="104" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="312" y="810" width="232" height="104" rx="12" fill="#2563eb"/>
+    <rect x="566" y="810" width="272" height="104" rx="12" fill="#2563eb"/>
+    <rect x="860" y="810" width="256" height="104" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+  </g>
+  <text x="187" y="836" class="card-title" text-anchor="middle">comparator.py</text>
+  <text x="187" y="860" class="card-text" text-anchor="middle">оркестрация этапа 2:</text>
+  <text x="187" y="878" class="card-text" text-anchor="middle">метрики → ИИ → общие блюда</text>
+  <text x="187" y="896" class="card-text" text-anchor="middle">→ итоговый балл и рейтинг</text>
+
+  <text x="428" y="836" class="blue-title" text-anchor="middle">metrics.py</text>
+  <text x="428" y="860" class="blue-text" text-anchor="middle">показатели без ИИ:</text>
+  <text x="428" y="878" class="blue-text" text-anchor="middle">блюда, разделы, описания,</text>
+  <text x="428" y="896" class="blue-text" text-anchor="middle">фото, граммовки → балл 0–10</text>
+
+  <text x="702" y="836" class="blue-title" text-anchor="middle">common.py</text>
+  <text x="702" y="860" class="blue-text" text-anchor="middle">общие блюда (ИИ-сопоставление)</text>
+  <text x="702" y="878" class="blue-text" text-anchor="middle">цена · цена/г · описание · фото</text>
+  <text x="702" y="896" class="blue-text" text-anchor="middle">относительные баллы 1–10</text>
+
+  <text x="988" y="836" class="card-title" text-anchor="middle">report.py</text>
+  <text x="988" y="860" class="card-text" text-anchor="middle">JSON + Markdown</text>
+  <text x="988" y="878" class="card-text" text-anchor="middle">stage2_latest.json · .md</text>
+  <text x="988" y="896" class="card-text" text-anchor="middle">+ копия с меткой времени</text>
+
+  <rect x="84" y="934" width="462" height="54" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-dasharray="5 4"/>
+  <text x="315" y="956" class="card-text" text-anchor="middle">7 критериев с равными весами; при ошибке ИИ анализ</text>
+  <text x="315" y="974" class="card-text" text-anchor="middle">не падает — причины попадают в warnings отчёта</text>
+
+  <rect x="566" y="934" width="550" height="54" rx="12" fill="#ffffff" stroke="#e2e8f0" filter="url(#cardShadow)"/>
+  <text x="841" y="953" class="card-title-s" text-anchor="middle">prompts.py · ai_client.py</text>
+  <text x="841" y="971" class="card-text" text-anchor="middle">промпты + клиент PlusVibe: /v1/chat/completions · повторы · токены · JSON</text>
+
+  <!-- ================= интерфейс ================= -->
+  <g filter="url(#cardShadow)">
+    <rect x="84" y="1076" width="246" height="96" rx="12" fill="#ffffff" stroke="#d1fae5"/>
+    <rect x="346" y="1076" width="246" height="96" rx="12" fill="#ffffff" stroke="#d1fae5"/>
+    <rect x="608" y="1076" width="246" height="96" rx="12" fill="#ffffff" stroke="#d1fae5"/>
+    <rect x="870" y="1076" width="246" height="96" rx="12" fill="#ffffff" stroke="#d1fae5"/>
+  </g>
+  <text x="207" y="1102" class="green-title" text-anchor="middle">«Парсинг»</text>
+  <text x="207" y="1124" class="card-text" text-anchor="middle">groups.txt · источники и секции</text>
+  <text x="207" y="1142" class="card-text" text-anchor="middle">запуск этапа 1 · журнал</text>
+  <text x="207" y="1160" class="card-text" text-anchor="middle">фото · лимит блюд</text>
+
+  <text x="469" y="1102" class="green-title" text-anchor="middle">«Меню»</text>
+  <text x="469" y="1124" class="card-text" text-anchor="middle">заведение → разделы → блюда</text>
+  <text x="469" y="1142" class="card-text" text-anchor="middle">поиск по названию</text>
+  <text x="469" y="1160" class="card-text" text-anchor="middle">карточка: фото, цена, вес, описание</text>
+
+  <text x="731" y="1102" class="green-title" text-anchor="middle">«Цены»</text>
+  <text x="731" y="1124" class="card-text" text-anchor="middle">таблица цен на общие блюда</text>
+  <text x="731" y="1142" class="card-text" text-anchor="middle">цена и вес в ячейках</text>
+  <text x="731" y="1160" class="card-text" text-anchor="middle">сортировка по блюду · средняя цена</text>
+
+  <text x="993" y="1102" class="green-title" text-anchor="middle">«Топ»</text>
+  <text x="993" y="1124" class="card-text" text-anchor="middle">запуск этапа 2 (ИИ / без ИИ)</text>
+  <text x="993" y="1142" class="card-text" text-anchor="middle">рейтинг, баллы по критериям</text>
+  <text x="993" y="1160" class="card-text" text-anchor="middle">расшифровка и общие блюда</text>
+
+  <!-- ================= внешние API ================= -->
+  <g filter="url(#cardShadow)">
+    <rect x="1216" y="86" width="358" height="128" rx="12" fill="#ffffff" stroke="#c084fc"/>
+    <rect x="1216" y="246" width="358" height="430" rx="12" fill="#7c3aed"/>
+    <rect x="1216" y="708" width="358" height="150" rx="12" fill="#ffffff" stroke="#c084fc"/>
+    <rect x="1216" y="890" width="358" height="170" rx="12" fill="#ffffff" stroke="#c084fc" stroke-dasharray="5 4"/>
+  </g>
+  <text x="1395" y="116" class="purple-title" text-anchor="middle">VK API</text>
+  <text x="1395" y="142" class="card-text" text-anchor="middle">market.get · market.getAlbums</text>
+  <text x="1395" y="162" class="card-text" text-anchor="middle">groups.getById</text>
+  <text x="1395" y="182" class="card-text" text-anchor="middle">раздел «Товары» включён (market.enabled)</text>
+  <text x="1395" y="200" class="card-text" text-anchor="middle">токен VK_USER_TOKEN (права market)</text>
+
+  <text x="1395" y="284" class="pv-title" text-anchor="middle">ИИ-шлюз PlusVibe</text>
+  <text x="1395" y="308" class="pv-sub" text-anchor="middle">OpenAI-совместимый API</text>
+  <text x="1395" y="338" class="pv-text" text-anchor="middle">POST /v1/chat/completions</text>
+  <line x1="1240" y1="354" x2="1550" y2="354" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1"/>
+  <text x="1395" y="384" class="pv-head" text-anchor="middle">Текст · этап 2</text>
+  <text x="1395" y="406" class="pv-text" text-anchor="middle">оценки заведений, общие блюда,</text>
+  <text x="1395" y="424" class="pv-text" text-anchor="middle">качество описаний</text>
+  <text x="1395" y="454" class="pv-head" text-anchor="middle">Vision · этап 1</text>
+  <text x="1395" y="476" class="pv-text" text-anchor="middle">image_url: картинки и PDF-страницы</text>
+  <text x="1395" y="494" class="pv-text" text-anchor="middle">меню → блюда, цены, вес</text>
+  <text x="1395" y="522" class="pv-text" text-anchor="middle">модель: gpt-6-luna или</text>
+  <text x="1395" y="540" class="pv-text" text-anchor="middle">PLUSVIBE_VISION_MODEL</text>
+  <text x="1395" y="568" class="pv-text" text-anchor="middle">повторы · учёт токенов · JSON-режим</text>
+  <line x1="1240" y1="582" x2="1550" y2="582" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1"/>
+  <text x="1395" y="610" class="pv-small" text-anchor="middle">этап 1 → menu_file_parser.py (vision)</text>
+  <text x="1395" y="634" class="pv-small" text-anchor="middle">этап 2 → comparator · common (текст)</text>
+
+  <text x="1395" y="738" class="purple-title" text-anchor="middle">Настройки (.env)</text>
+  <text x="1395" y="764" class="card-text" text-anchor="middle">VK_USER_TOKEN (права market) · VK_TOKEN</text>
+  <text x="1395" y="786" class="card-text" text-anchor="middle">PLUSVIBE_BASE_URL · PLUSVIBE_TOKEN · PLUSVIBE_MODEL</text>
+  <text x="1395" y="808" class="card-text" text-anchor="middle">PLUSVIBE_VISION_MODEL — модель для картинок/PDF</text>
+  <text x="1395" y="830" class="card-text" text-anchor="middle">WEB_MAX_PAGES=120 · MENU_MAX_PAGES=30 · таймауты</text>
+
+  <text x="1395" y="922" class="note-title" text-anchor="middle">ИИ не сохраняет данные сам:</text>
+  <text x="1395" y="950" class="note-text" text-anchor="middle">модель отвечает JSON по схеме,</text>
+  <text x="1395" y="972" class="note-text" text-anchor="middle">а структуру меню, цены, вес,</text>
+  <text x="1395" y="994" class="note-text" text-anchor="middle">объединение источников и рейтинг</text>
+  <text x="1395" y="1016" class="note-text" text-anchor="middle">считает код приложения</text>
+
+  <text x="1395" y="1104" class="label-purple" text-anchor="middle">Стрелки — HTTPS-запросы (повторы, троттлинг)</text>
+  <text x="1395" y="1126" class="label-purple" text-anchor="middle">VK API — только этап 1 · PlusVibe — этап 1 (vision) и этап 2</text>
+
+  <!-- ================= подписи к стрелкам ================= -->
+  <text x="300" y="584" class="label">VK API: market.get · market.getAlbums · groups</text>
+  <text x="1104" y="503" class="label">ИИ vision</text>
+  <text x="1204" y="698" class="label-purple">POST /v1/chat/completions</text>
+</svg>

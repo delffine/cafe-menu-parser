@@ -135,33 +135,9 @@ https://vk.ru/shef_lavash
 
 ## Архитектура
 
-```
-                    ┌───────────────────────────┐   ┌─────────────────────────────┐   ┌──────────────────────────┐
-                    │  VK API (market.get,      │   │  Сайты заведений (HTML,     │   │  Картинки и PDF меню     │
-                    │  market.getAlbums,        │   │  JSON-LD, __NEXT_DATA__,    │   │  (JPG/PNG/WebP, PDF →    │
-                    │  groups.getById)          │   │  API-пагинация)             │   │  страницы → ИИ vision)   │
-                    └─────────────┬─────────────┘   └──────────────┬──────────────┘   └────────────┬─────────────┘
-                                  │ HTTPS (requests), троттлинг, повторы                              │
-                                  ▼                                ▼                                   ▼
-  run_stage1.py ───► cafeparser/runner.py ──┬──► menu_parser.py (ВК) ─────────────┐
-                                            ├──► web/parser.py (сайты) ───────────┼──► images.py (фото)
-                                            └──► menu_file_parser.py (ИИ, файлы) ─┘        │
-                                  │  объединение источников одного заведения (multi)     │
-                                  ▼                                                     ▼
-                     storage.py: data/menus/*.json + index.json, data/images/<заведение>/
-                                  │
-                                  ▼
-  run_stage2.py ───► cafeparser/stage2/comparator.py
-                       ├── metrics.py    — показатели без ИИ (граммовки, качество фото, баллы 0–10)
-                       ├── ai_client.py  — клиент ИИ-шлюза PlusVibe (повторы, учёт токенов, JSON, vision)
-                       ├── prompts.py    — промпты: оценка заведения, общие блюда, описания, меню по фото
-                       ├── common.py     — сопоставление общих блюд, относительные баллы цен
-                       └── report.py     — data/reports/stage2_latest.json / .md (+ копия с меткой времени)
-                                  │
-                                  ▼
-  GUI (cafeparser/gui/app.py, tkinter) ◄── читает data/menus, data/reports, data/images
-  вкладки «Парсинг» | «Меню» | «Цены» | «Топ»  ──► build_exe.py (PyInstaller) ──► CafeMenuParser.exe
-```
+![Архитектура приложения CafeMenuParser](docs/architecture.png)
+
+Исходная векторная схема — [docs/architecture.svg](docs/architecture.svg).
 
 Ядро (`cafeparser/`) не зависит от интерфейса: CLI и GUI вызывают одни и те же функции. Парсер и
 компаратор сообщают о ходе работы через колбэк событий (`ProgressEvent`, `Stage2Event`), который
