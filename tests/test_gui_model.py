@@ -257,9 +257,9 @@ def test_build_price_table_sorts_venues_by_dish_price_ascending():
 
 
 def test_build_price_table_handles_empty_and_foreign_venues():
-    assert model.build_price_table(None) == {"venues": [], "rows": [], "sort_by": None}
-    table = model.build_price_table({"venues": [], "common_dishes": []})
-    assert table == {"venues": [], "rows": [], "sort_by": None}
+    empty = {"venues": [], "rows": [], "sort_by": None, "mode": "price", "average_header": "Средняя цена"}
+    assert model.build_price_table(None) == empty
+    assert model.build_price_table({"venues": [], "common_dishes": []}) == empty
     # заведение только в matches (нет в venues отчёта) добавляется колонкой
     table = model.build_price_table({
         "venues": [{"name": "Кафе", "screen_name": "cafe"}],
@@ -273,3 +273,59 @@ def test_build_price_table_handles_empty_and_foreign_venues():
     row = table["rows"][0]
     assert row["cells"] == {"cafe": "300 ₽", "extra": "250 ₽ (350 г)"}
     assert row["average"] == 275.0
+
+
+def test_format_per_gram_cell():
+    assert model.format_per_gram_cell(1.455) == "1,455 ₽/г"
+    assert model.format_per_gram_cell(2.0) == "2,000 ₽/г"
+    assert model.format_per_gram_cell(0.7142857) == "0,714 ₽/г"
+    assert model.format_per_gram_cell(None) == ""
+    assert model.format_per_gram_cell("abc") == ""
+
+
+def test_build_price_table_per_gram_mode():
+    table = model.build_price_table(price_report(), mode=model.PRICE_MODE_PER_GRAM)
+    assert table["mode"] == "per_gram"
+    assert table["average_header"] == "Средняя цена/г"
+    assert [v["key"] for v in table["venues"]] == ["beta", "alpha", "gamma"]
+    rows = {r["name"]: r for r in table["rows"]}
+
+    shawarma = rows["Шаурма с курицей"]
+    # beta: 250/350 ≈ 0,714; alpha: 300/300 = 1,000; gamma — вес не указан → не выводится
+    assert shawarma["cells"] == {"beta": "0,714 ₽/г", "alpha": "1,000 ₽/г", "gamma": ""}
+    assert shawarma["per_grams"]["gamma"] is None
+    assert shawarma["average"] == 0.857
+    assert shawarma["average_text"] == "0,857 ₽/г"
+
+    pizza = rows["Пицца Пепперони"]
+    assert pizza["cells"] == {"beta": "1,000 ₽/г", "alpha": "1,000 ₽/г", "gamma": ""}
+    assert pizza["average"] == 1.0 and pizza["average_text"] == "1,000 ₽/г"
+
+    cola = rows["Кола"]  # цена не указана — не участвует
+    assert cola["cells"] == {"beta": "", "alpha": "", "gamma": ""}
+    assert cola["average"] is None and cola["average_text"] == "—"
+
+
+def test_build_price_table_per_gram_sorting_differs_from_absolute():
+    # абсолютная цена: beta 250 → gamma 280 → alpha 300
+    absolute = model.build_price_table(price_report(), sort_by="Шаурма с курицей")
+    assert [v["key"] for v in absolute["venues"]] == ["beta", "gamma", "alpha"]
+    assert absolute["mode"] == "price"
+
+    # цена за грамм: beta 0,714 → alpha 1,000 → gamma без веса в конце
+    relative = model.build_price_table(
+        price_report(), sort_by="Шаурма с курицей", mode=model.PRICE_MODE_PER_GRAM
+    )
+    assert [v["key"] for v in relative["venues"]] == ["beta", "alpha", "gamma"]
+    assert relative["sort_by"] == "Шаурма с курицей"
+
+    # неизвестный режим — как абсолютные цены
+    fallback = model.build_price_table(price_report(), mode="unknown")
+    assert fallback["mode"] == "price" and fallback["average_header"] == "Средняя цена"
+
+
+def test_list_source_files_orders_groups_and_numbered(tmp_path):
+    assert model.list_source_files(tmp_path) == ["groups.txt"]
+    for name in ("groups_10.txt", "groups_2.txt", "groups.txt", "other.txt"):
+        (tmp_path / name).write_text("x", encoding="utf-8")
+    assert model.list_source_files(tmp_path) == ["groups.txt", "groups_2.txt", "groups_10.txt"]

@@ -2,11 +2,35 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from ..menu_parser import ProgressEvent
+
+
+def list_source_files(project_root: Path | str) -> list[str]:
+    """Файлы источников в корне проекта: groups.txt, groups_2.txt, groups_3.txt …
+
+    groups.txt всегда первый (даже если файла ещё нет — его можно создать сохранением);
+    остальные groups*.txt сортируются естественно по номеру.
+    """
+    root = Path(project_root)
+    names = [p.name for p in root.glob("groups*.txt") if p.is_file()] if root.is_dir() else []
+
+    def sort_key(name: str) -> tuple[int, int, str]:
+        if name == "groups.txt":
+            return (0, 0, name.lower())
+        match = re.fullmatch(r"groups[_-]?(\d+)\.txt", name, re.I)
+        if match:
+            return (1, int(match.group(1)), name.lower())
+        return (2, 0, name.lower())
+
+    result = sorted(set(names), key=sort_key)
+    if "groups.txt" not in result:
+        result.insert(0, "groups.txt")
+    return result
 
 GROUP_ALBUMS = "albums"          # группировка по подборкам («разделам меню» сообщества)
 GROUP_CATEGORIES = "categories"  # группировка по категориям товаров ВКонтакте
@@ -224,7 +248,7 @@ def format_event(event: ProgressEvent, timestamp: str) -> tuple[str, str]:
     return f"{timestamp}  {body}", style
 
 
-# ====================================================================== этап 2: «Топ»
+# ====================================================================== этап 2: «Рейтинг»
 
 # Критерии этапа 2: ключ → (короткая подпись для таблицы, полная подпись для расшифровки).
 CRITERIA_LABELS: dict[str, tuple[str, str]] = {
@@ -293,6 +317,30 @@ def stage2_table_rows(report: dict[str, Any]) -> list[dict[str, str]]:
 
 PRICE_NONE = "—"
 NO_SORT_LABEL = "— без сортировки —"
+PRICE_MODE_PRICE = "price"
+PRICE_MODE_PER_GRAM = "per_gram"
+PRICE_MODES = (PRICE_MODE_PRICE, PRICE_MODE_PER_GRAM)
+AVERAGE_HEADERS = {PRICE_MODE_PRICE: "Средняя цена", PRICE_MODE_PER_GRAM: "Средняя цена/г"}
+
+
+def format_per_gram_cell(value: Any) -> str:
+    """Текст ячейки «цена за грамм»: «1,455 ₽/г»; без значения — пустая строка (не выводится)."""
+    if value is None or isinstance(value, bool):
+        return ""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return ""
+    return f"{fmt_score(number, 3)} ₽/г"
+
+
+def _to_number(value: Any) -> float | None:
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def format_price_cell(price: Any, weight: Any = None, price_text: Any = None) -> str:
@@ -316,17 +364,32 @@ def format_price_cell(price: Any, weight: Any = None, price_text: Any = None) ->
     return text
 
 
-def build_price_table(report: dict[str, Any] | None, sort_by: str | None = None) -> dict[str, Any]:
+def build_price_table(
+    report: dict[str, Any] | None,
+    sort_by: str | None = None,
+    mode: str = PRICE_MODE_PRICE,
+) -> dict[str, Any]:
     """Таблица цен на общие блюда из отчёта этапа 2.
 
+    Режимы: mode == "price" — абсолютные цены («250 ₽ (350 г)», средняя цена);
+    mode == "per_gram" — цены за грамм («1,455 ₽/г», средняя цена за грамм); блюда без
+    указанного веса (или без цены) в этом режиме не выводятся (пустая ячейка) и не участвуют
+    в средней и сортировке.
+
     Возвращает {"venues": [{"key", "name"}], "rows": [{"name", "cells", "prices",
-    "average", "average_text"}], "sort_by"}. Заведения упорядочены как в отчёте (по рейтингу);
-    при sort_by — по цене указанного блюда по возрастанию (заведения без цены — в конце,
-    исходный порядок сохраняется). Средняя цена считается по заведениям с известной ценой,
-    без веса.
+    "per_grams", "average", "average_text"}], "sort_by", "mode", "average_header"}.
+    Заведения упорядочены как в отчёте (по рейтингу); при sort_by — по выбранной метрике
+    (цене или цене за грамм) по возрастанию (без значения — в конце, исходный порядок
+    сохраняется).
     """
+    if mode not in PRICE_MODES:
+        mode = PRICE_MODE_PRICE
+    empty = {
+        "venues": [], "rows": [], "sort_by": None,
+        "mode": mode, "average_header": AVERAGE_HEADERS[mode],
+    }
     if not isinstance(report, dict):
-        return {"venues": [], "rows": [], "sort_by": None}
+        return empty
     venues: list[dict[str, str]] = []
     seen: set[str] = set()
     for venue in report.get("venues") or []:
@@ -348,38 +411,55 @@ def build_price_table(report: dict[str, Any] | None, sort_by: str | None = None)
                 seen.add(key)
                 venues.append({"key": key, "name": key})
 
+    per_gram_mode = mode == PRICE_MODE_PER_GRAM
     rows: list[dict[str, Any]] = []
     for concept in concepts:
         name = str(concept.get("name") or "").strip() or "Без названия"
         matches = concept.get("matches") if isinstance(concept.get("matches"), dict) else {}
         cells: dict[str, str] = {}
         prices: dict[str, float | None] = {}
+        per_grams: dict[str, float | None] = {}
         known: list[float] = []
         for venue in venues:
             key = venue["key"]
             match = matches.get(key)
             price: float | None = None
+            weight: float | None = None
             if isinstance(match, dict):
-                raw_price = match.get("price")
-                if raw_price is not None and not isinstance(raw_price, bool):
-                    try:
-                        price = float(raw_price)
-                    except (TypeError, ValueError):
-                        price = None
-                cells[key] = format_price_cell(price, match.get("weight_grams"), match.get("price_text"))
-            else:
-                cells[key] = PRICE_NONE
+                price = _to_number(match.get("price"))
+                weight = _to_number(match.get("weight_grams"))
+            per_gram = price / weight if (price is not None and weight is not None and weight > 0) else None
             prices[key] = price
-            if price is not None:
-                known.append(price)
-        average = round(sum(known) / len(known), 2) if known else None
+            per_grams[key] = per_gram
+            if per_gram_mode:
+                cells[key] = format_per_gram_cell(per_gram)  # без веса/цены — пусто (не выводится)
+                if per_gram is not None:
+                    known.append(per_gram)
+            else:
+                cells[key] = (
+                    format_price_cell(price, match.get("weight_grams"), match.get("price_text"))
+                    if isinstance(match, dict) else PRICE_NONE
+                )
+                if price is not None:
+                    known.append(price)
+        if known:
+            if per_gram_mode:
+                average: float | None = round(sum(known) / len(known), 3)
+                average_text = format_per_gram_cell(average)
+            else:
+                average = round(sum(known) / len(known), 2)
+                average_text = format_price_cell(average)
+        else:
+            average = None
+            average_text = PRICE_NONE
         rows.append(
             {
                 "name": name,
                 "cells": cells,
                 "prices": prices,
+                "per_grams": per_grams,
                 "average": average,
-                "average_text": format_price_cell(average) if average is not None else PRICE_NONE,
+                "average_text": average_text,
             }
         )
 
@@ -390,17 +470,23 @@ def build_price_table(report: dict[str, Any] | None, sort_by: str | None = None)
         target = next((row for row in rows if row["name"].strip().lower() == wanted), None)
         if target is not None:
             sort_name = target["name"]
-            price_map = target["prices"]
+            metric = target["per_grams"] if per_gram_mode else target["prices"]
             indexed = list(enumerate(venues))
             indexed.sort(
                 key=lambda pair: (
-                    price_map.get(pair[1]["key"]) is None,
-                    price_map.get(pair[1]["key"]) if price_map.get(pair[1]["key"]) is not None else 0.0,
+                    metric.get(pair[1]["key"]) is None,
+                    metric.get(pair[1]["key"]) if metric.get(pair[1]["key"]) is not None else 0.0,
                     pair[0],
                 )
             )
             ordered = [venue for _index, venue in indexed]
-    return {"venues": ordered, "rows": rows, "sort_by": sort_name}
+    return {
+        "venues": ordered,
+        "rows": rows,
+        "sort_by": sort_name,
+        "mode": mode,
+        "average_header": AVERAGE_HEADERS[mode],
+    }
 
 
 def stage2_venue_details(report: dict[str, Any], screen_name: str) -> str:

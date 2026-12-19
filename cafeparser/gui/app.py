@@ -94,6 +94,7 @@ class CafeParserApp:
         self._photo_image = None  # держим ссылку на ImageTk.PhotoImage
         self._group_total = 0
         self._groups_started = 0
+        self._full_cycle_active = False
         self._price_report: dict | None = None
         self._price_dish_by_iid: dict[str, str] = {}
         self._price_venue_cols: dict[str, str] = {}
@@ -124,7 +125,7 @@ class CafeParserApp:
         self.notebook.add(self.tab_parse, text="  Парсинг  ")
         self.notebook.add(self.tab_menu, text="  Меню  ")
         self.notebook.add(self.tab_prices, text="  Цены  ")
-        self.notebook.add(self.tab_top, text="  Топ  ")
+        self.notebook.add(self.tab_top, text="  Рейтинг  ")
 
         self._build_parse_tab()
         self._build_menu_tab()
@@ -142,6 +143,20 @@ class CafeParserApp:
             frame,
             text="Заведения и источники (по одному заведению в строке: ВК, сайт или файл меню; секция [Название] — несколько источников):",
         ).pack(anchor="w")
+
+        file_row = ttk.Frame(frame)
+        file_row.pack(fill="x", pady=(4, 0))
+        ttk.Label(file_row, text="Файл источников:").pack(side="left")
+        self.groups_file_var = tk.StringVar(value="groups.txt")
+        self.groups_file_combo = ttk.Combobox(
+            file_row, textvariable=self.groups_file_var, values=["groups.txt"], state="readonly", width=24
+        )
+        self.groups_file_combo.pack(side="left", padx=(4, 0))
+        self.groups_file_combo.bind("<<ComboboxSelected>>", lambda _e: self._on_groups_file_selected())
+        ttk.Button(file_row, text="⟳", width=3, command=self._refresh_groups_files).pack(side="left", padx=(4, 0))
+        ttk.Label(
+            file_row, text="(можно разложить по файлам groups.txt, groups_2.txt, groups_3.txt …)"
+        ).pack(side="left", padx=(8, 0))
 
         editor_frame = ttk.Frame(frame)
         editor_frame.pack(fill="x", pady=(4, 8))
@@ -163,12 +178,16 @@ class CafeParserApp:
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(0, 8))
         self.start_button = ttk.Button(buttons, text="▶  Запустить парсинг", command=self.start_parsing)
+        self.full_cycle_button = ttk.Button(
+            buttons, text="▶  Полный цикл: парсинг + рейтинг", command=self.start_full_cycle
+        )
         self.stop_button = ttk.Button(buttons, text="■  Остановить", command=self.stop_parsing, state="disabled")
         self.save_groups_button = ttk.Button(
-            buttons, text="Сохранить список в groups.txt", command=self.save_groups_file
+            buttons, text="Сохранить список", command=self.save_groups_file
         )
         self.clear_log_button = ttk.Button(buttons, text="Очистить журнал", command=self.clear_log)
         self.start_button.pack(side="left")
+        self.full_cycle_button.pack(side="left", padx=(8, 0))
         self.stop_button.pack(side="left", padx=(8, 0))
         self.save_groups_button.pack(side="left", padx=(24, 0))
         self.clear_log_button.pack(side="right")
@@ -325,9 +344,28 @@ class CafeParserApp:
 
     # ================================================================== вкладка «Парсинг»
 
-    def _load_groups_into_editor(self) -> None:
-        path = self.settings.groups_file
-        text = DEFAULT_GROUPS_TEXT
+    def _refresh_groups_files(self) -> None:
+        """Пересканирует корень проекта на файлы groups*.txt и обновляет список выбора."""
+        names = model.list_source_files(self.settings.project_root)
+        self.groups_file_combo.configure(values=names)
+        if self.groups_file_var.get() not in names:
+            self.groups_file_var.set(names[0] if names else "groups.txt")
+        self._update_save_button_text()
+
+    def _selected_groups_path(self) -> Path:
+        name = self.groups_file_var.get().strip() or "groups.txt"
+        if Path(name).name != name:  # только имя файла в корне проекта, без путей
+            name = Path(name).name
+            self.groups_file_var.set(name)
+        return self.settings.project_root / name
+
+    def _update_save_button_text(self) -> None:
+        self.save_groups_button.configure(text=f"Сохранить список в {self.groups_file_var.get()}")
+
+    def _load_groups_into_editor(self, *, log: bool = False) -> None:
+        self._refresh_groups_files()
+        path = self._selected_groups_path()
+        text = DEFAULT_GROUPS_TEXT if path.name == "groups.txt" else ""
         if path.is_file():
             try:
                 text = path.read_text(encoding="utf-8-sig")
@@ -335,15 +373,23 @@ class CafeParserApp:
                 pass
         self.groups_text.delete("1.0", "end")
         self.groups_text.insert("1.0", text)
+        self._update_save_button_text()
+        if log:
+            self._append_log(f"Загружен список источников: {path.name}", "info")
+
+    def _on_groups_file_selected(self) -> None:
+        self._load_groups_into_editor(log=True)
 
     def save_groups_file(self) -> None:
+        path = self._selected_groups_path()
         text = self.groups_text.get("1.0", "end").rstrip() + "\n"
         try:
-            self.settings.groups_file.write_text(text, encoding="utf-8")
+            path.write_text(text, encoding="utf-8")
         except OSError as exc:
-            messagebox.showerror(APP_TITLE, f"Не удалось сохранить groups.txt:\n{exc}")
+            messagebox.showerror(APP_TITLE, f"Не удалось сохранить {path.name}:\n{exc}")
             return
-        self._append_log(f"Список групп сохранён: {self.settings.groups_file}", "ok")
+        self._refresh_groups_files()
+        self._append_log(f"Список групп сохранён: {path}", "ok")
 
     def _append_log(self, text: str, tag: str = "info") -> None:
         self.log_text.configure(state="normal")
@@ -360,7 +406,17 @@ class CafeParserApp:
         self.log_text.configure(state="disabled")
 
     def start_parsing(self) -> None:
+        self._start_parse_cycle(full_cycle=False)
+
+    def start_full_cycle(self) -> None:
+        """Полный цикл по одной кнопке: парсинг всех источников, затем сразу рейтинг (этап 2)."""
+        self._start_parse_cycle(full_cycle=True)
+
+    def _start_parse_cycle(self, *, full_cycle: bool) -> None:
         if self._worker is not None and self._worker.is_alive():
+            return
+        if self._stage2_worker is not None and self._stage2_worker.is_alive():
+            self._append_log("Идёт построение рейтинга — дождитесь завершения или остановите его.", "warn")
             return
         try:
             tasks = parse_sources_text(self.groups_text.get("1.0", "end"))
@@ -404,19 +460,24 @@ class CafeParserApp:
             self._append_log(f"Предупреждение: не удалось открыть лог-файл: {exc}", "warn")
 
         download_images = bool(self.download_images_var.get())
+        self._full_cycle_active = full_cycle
         self._stop_event.clear()
         self._group_total = len(tasks)
         self._groups_started = 0
         self.start_button.configure(state="disabled")
+        self.full_cycle_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.status_var.set(f"Парсинг: 0 из {self._group_total}")
         self._append_log("─" * 72, "info")
         self._append_log(
             f"Запуск парсинга: заведений — {len(tasks)}, фото — "
             f"{'скачивать' if download_images else 'не скачивать'}, "
-            f"лимит блюд — {limit if limit is not None else 'без лимита'}",
+            f"лимит блюд — {limit if limit is not None else 'без лимита'} "
+            f"(файл: {self.groups_file_var.get()})",
             "head",
         )
+        if full_cycle:
+            self._append_log("Полный цикл: после парсинга сразу будет построен рейтинг (этап 2).", "head")
         self._worker = threading.Thread(
             target=self._worker_main,
             args=(tasks, download_images, limit),
@@ -430,6 +491,10 @@ class CafeParserApp:
             self.stop_button.configure(state="disabled")
             self._append_log("Запрошена остановка — завершаем текущее блюдо…", "warn")
             self.status_var.set("Остановка…")
+        elif self._full_cycle_active and self._stage2_worker is not None and self._stage2_worker.is_alive():
+            self.stop_button.configure(state="disabled")
+            self._append_log("Запрошена остановка — завершаем построение рейтинга…", "warn")
+            self.stop_stage2()
 
     def _worker_main(self, identifiers, download_images: bool, limit: int | None) -> None:
         def on_event(event: ProgressEvent) -> None:
@@ -508,22 +573,29 @@ class CafeParserApp:
             self.status_var.set(f"Готово: успешно {report.ok}, с ошибками {report.failed}")
             self._finish_run()
             self.reload_menus()
+            if self._full_cycle_active:
+                self._start_rating_after_parsing(report)
         elif kind == "cancelled":
             self._append_log("Парсинг остановлен пользователем.", "warn")
             self.status_var.set("Парсинг остановлен")
             self._finish_run()
             self.reload_menus()
+            if self._full_cycle_active:
+                self._append_log("Полный цикл остановлен на этапе парсинга.", "warn")
+                self._finish_full_cycle()
         elif kind == "fatal_token":
             self._append_log(f"Ошибка доступа к VK API: {payload}", "error")
             self._append_log(TOKEN_HINT, "warn")
             self.status_var.set("Ошибка доступа к VK API")
             self._finish_run()
+            self._finish_full_cycle()
         elif kind == "fatal":
             exc, tb = payload
             self._append_log(f"Непредвиденная ошибка: {exc!r}", "error")
             self._append_log(str(tb), "error")
             self.status_var.set("Ошибка")
             self._finish_run()
+            self._finish_full_cycle()
         elif kind == "s2_event":
             event = payload
             text, tag = model.format_stage2_event(event, time.strftime("%H:%M:%S"))
@@ -544,21 +616,58 @@ class CafeParserApp:
             self._finish_stage2()
             self.reload_stage2()
             self.reload_prices()
+            if self._full_cycle_active:
+                self._append_log("Полный цикл завершён: рейтинг построен (вкладка «Рейтинг»).", "ok")
+                self.status_var.set("Полный цикл завершён: парсинг и рейтинг готовы")
+                self._finish_full_cycle()
         elif kind == "s2_cancelled":
             self._append_stage2_log("Сравнение остановлено пользователем.", "warn")
             self.status_var.set("Сравнение остановлено")
             self._finish_stage2()
             self.reload_stage2()
             self.reload_prices()
+            if self._full_cycle_active:
+                self._append_log("Полный цикл остановлен на этапе рейтинга.", "warn")
+                self._finish_full_cycle()
         elif kind == "s2_failed":
             exc, tb = payload
             self._append_stage2_log(f"ОШИБКА: {exc}", "error")
             self._append_stage2_log(str(tb), "error")
             self.status_var.set("Ошибка сравнения")
             self._finish_stage2()
+            if self._full_cycle_active:
+                self._append_log(f"Полный цикл: ошибка построения рейтинга — {exc}", "error")
+                self._finish_full_cycle()
+
+    def _start_rating_after_parsing(self, report) -> None:
+        """Полный цикл: парсинг завершён → запускаем построение рейтинга (этап 2)."""
+        if report.ok <= 0:
+            self._append_log(
+                "Полный цикл: нет успешно обработанных заведений — рейтинг не строится.", "warn"
+            )
+            self.status_var.set("Полный цикл: парсинг завершился без результата")
+            self._finish_full_cycle()
+            return
+        self._append_log("Полный цикл: парсинг завершён — построение рейтинга (этап 2)…", "head")
+        started = self.start_stage2()
+        if started:
+            self.start_button.configure(state="disabled")
+            self.full_cycle_button.configure(state="disabled")
+            self.stop_button.configure(state="normal")
+        else:
+            self._finish_full_cycle()
+
+    def _finish_full_cycle(self) -> None:
+        """Завершение полного цикла: возвращаем кнопки в исходное состояние."""
+        self._full_cycle_active = False
+        self.start_button.configure(state="normal")
+        self.full_cycle_button.configure(state="normal")
+        if self._worker is None and (self._stage2_worker is None or not self._stage2_worker.is_alive()):
+            self.stop_button.configure(state="disabled")
 
     def _finish_run(self) -> None:
         self.start_button.configure(state="normal")
+        self.full_cycle_button.configure(state="normal")
         self.stop_button.configure(state="disabled")
         self._worker = None
 
@@ -778,6 +887,16 @@ class CafeParserApp:
         top = ttk.Frame(frame)
         top.pack(fill="x", pady=(0, 6))
         ttk.Button(top, text="⟳  Обновить", command=self.reload_prices).pack(side="left")
+        ttk.Label(top, text="   Показывать:").pack(side="left", padx=(18, 0))
+        self.price_mode_var = tk.StringVar(value=model.PRICE_MODE_PRICE)
+        ttk.Radiobutton(
+            top, text="Цены", variable=self.price_mode_var, value=model.PRICE_MODE_PRICE,
+            command=self._on_price_mode_changed,
+        ).pack(side="left", padx=(4, 0))
+        ttk.Radiobutton(
+            top, text="Цена за грамм", variable=self.price_mode_var, value=model.PRICE_MODE_PER_GRAM,
+            command=self._on_price_mode_changed,
+        ).pack(side="left", padx=(4, 0))
         ttk.Label(top, text="   Сортировать заведения по блюду:").pack(side="left", padx=(18, 0))
         self.price_sort_var = tk.StringVar(value=model.NO_SORT_LABEL)
         self.price_sort_combo = ttk.Combobox(
@@ -820,7 +939,12 @@ class CafeParserApp:
         self._render_price_table(sort_by)
 
     def _render_price_table(self, sort_by: str | None = None) -> None:
-        table = model.build_price_table(self._price_report, sort_by=sort_by)
+        mode = self.price_mode_var.get()
+        if mode not in model.PRICE_MODES:
+            mode = model.PRICE_MODE_PRICE
+        table = model.build_price_table(self._price_report, sort_by=sort_by, mode=mode)
+        per_gram = table.get("mode") == model.PRICE_MODE_PER_GRAM
+        average_header = table.get("average_header") or "Средняя цена"
         self._price_updating = True
         try:
             tree = self.price_tree
@@ -833,16 +957,16 @@ class CafeParserApp:
             if not table["rows"]:
                 if self._price_report is None:
                     self.price_hint_var.set(
-                        "Отчёт этапа 2 ещё не сформирован — запустите сравнение на вкладке «Топ», "
+                        "Отчёт этапа 2 ещё не сформирован — запустите сравнение на вкладке «Рейтинг», "
                         "чтобы найти общие блюда и сравнить цены."
                     )
                 else:
                     self.price_hint_var.set(
-                        "В отчёте нет общих блюд — запустите сравнение с ИИ на вкладке «Топ»."
+                        "В отчёте нет общих блюд — запустите сравнение с ИИ на вкладке «Рейтинг»."
                     )
                 tree.configure(columns=("dish", "avg"), displaycolumns=("dish", "avg"))
                 tree.heading("dish", text="Блюдо", anchor="w")
-                tree.heading("avg", text="Средняя цена", anchor="center")
+                tree.heading("avg", text=average_header, anchor="center")
                 tree.column("dish", width=260, minwidth=140, anchor="w", stretch=False)
                 tree.column("avg", width=140, minwidth=110, anchor="center", stretch=False)
                 return
@@ -856,8 +980,8 @@ class CafeParserApp:
             tree.configure(columns=columns, displaycolumns=display)
 
             tree.heading("dish", text="Блюдо", anchor="w")
-            tree.heading("avg", text="Средняя цена", anchor="center")
-            # ширины колонок подгоняем под окно, чтобы «Средняя цена» была видна без прокрутки
+            tree.heading("avg", text=average_header, anchor="center")
+            # ширины колонок подгоняем под окно, чтобы последняя колонка была видна без прокрутки
             dish_width, avg_width, available = 230, 130, 1240
             venue_width = max(110, min(160, (available - dish_width - avg_width) // max(1, len(venues))))
             tree.column("dish", width=dish_width, minwidth=150, anchor="w", stretch=False)
@@ -870,22 +994,35 @@ class CafeParserApp:
                 iid = f"p{index}"
                 values = (
                     [row["name"]]
-                    + [row["cells"].get(venue["key"], model.PRICE_NONE) for venue in venues]
+                    + [row["cells"].get(venue["key"], "") for venue in venues]
                     + [row["average_text"]]
                 )
                 tree.insert("", "end", iid=iid, values=values)
                 self._price_dish_by_iid[iid] = row["name"]
 
             if table["sort_by"]:
-                self.price_hint_var.set(
-                    f"Сортировка: заведения по цене блюда «{table['sort_by']}» — от дешёвой к дорогой. "
-                    "Выберите другую строку или сбросьте сортировку в списке выше."
-                )
+                if per_gram:
+                    self.price_hint_var.set(
+                        f"Сортировка: заведения по цене за грамм блюда «{table['sort_by']}» — от дешёвой "
+                        "к дорогой; блюда без веса не участвуют. Выберите другую строку или сбросьте "
+                        "сортировку в списке выше."
+                    )
+                else:
+                    self.price_hint_var.set(
+                        f"Сортировка: заведения по цене блюда «{table['sort_by']}» — от дешёвой к дорогой. "
+                        "Выберите другую строку или сбросьте сортировку в списке выше."
+                    )
                 for iid, dish_name in self._price_dish_by_iid.items():
                     if dish_name == table["sort_by"]:
                         tree.selection_set(iid)
                         tree.see(iid)
                         break
+            elif per_gram:
+                self.price_hint_var.set(
+                    "Показана цена за грамм (только блюда с указанным весом; без веса заведение "
+                    "не выводится). Кликните по строке с блюдом, чтобы отсортировать заведения по цене "
+                    "за грамм; колонка «Средняя цена/г» всегда последняя."
+                )
             else:
                 self.price_hint_var.set(
                     "Кликните по строке с блюдом, чтобы отсортировать заведения по его цене "
@@ -893,6 +1030,11 @@ class CafeParserApp:
                 )
         finally:
             self._price_updating = False
+
+    def _on_price_mode_changed(self) -> None:
+        current = self.price_sort_var.get()
+        sort_by = None if current == model.NO_SORT_LABEL else current
+        self._render_price_table(sort_by)
 
     def _on_price_sort_selected(self) -> None:
         value = self.price_sort_var.get()
@@ -909,7 +1051,7 @@ class CafeParserApp:
             return
         self._render_price_table(dish_name)
 
-    # ================================================================== вкладка «Топ» (этап 2)
+    # ================================================================== вкладка «Рейтинг» (этап 2)
 
     def _build_top_tab(self) -> None:
         frame = self.tab_top
@@ -1022,9 +1164,9 @@ class CafeParserApp:
             return
         self._set_text(self.stage2_details_text, model.stage2_venue_details(self._stage2_report, selection[0]))
 
-    def start_stage2(self) -> None:
+    def start_stage2(self) -> bool:
         if self._stage2_worker is not None and self._stage2_worker.is_alive():
-            return
+            return False
         use_ai = bool(self.stage2_use_ai_var.get())
         if use_ai and self._ai_client_factory is None and not (
             self.settings.plusvibe_token and self.settings.plusvibe_base_url and self.settings.plusvibe_model
@@ -1047,6 +1189,7 @@ class CafeParserApp:
         self._append_stage2_log(header, "head")
         self._stage2_worker = threading.Thread(target=self._stage2_worker_main, args=(options,), daemon=True)
         self._stage2_worker.start()
+        return True
 
     def stop_stage2(self) -> None:
         if self._stage2_worker is not None and self._stage2_worker.is_alive():

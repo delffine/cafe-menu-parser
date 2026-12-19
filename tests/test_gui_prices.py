@@ -163,3 +163,65 @@ def test_prices_tab_columns_fit_window_for_many_venues(tk_root, tmp_settings):
     headers, row_values = displayed(app)
     assert headers[0] == "Блюдо" and headers[-1] == "Средняя цена"
     assert row_values(app.price_tree.get_children("")[0])[-1] == "303.50 ₽"
+
+
+def test_prices_tab_switches_to_per_gram_mode(tk_root, tmp_settings):
+    write_report(tmp_settings)
+    app = gui_app.CafeParserApp(tk_root, tmp_settings)
+    rows = app.price_tree.get_children("")
+    headers, row_values = displayed(app)
+    assert headers == ["Блюдо", "Кафе Бета", "Кафе Альфа", "Кафе Гамма", "Средняя цена"]
+    assert row_values(rows[0]) == [
+        "Шаурма с курицей", "250 ₽ (350 г)", "300 ₽ (300 г)", "280 ₽", "276.67 ₽",
+    ]
+
+    # переключаем на цену за грамм
+    app.price_mode_var.set(model.PRICE_MODE_PER_GRAM)
+    app._on_price_mode_changed()
+    headers, row_values = displayed(app)
+    assert headers == ["Блюдо", "Кафе Бета", "Кафе Альфа", "Кафе Гамма", "Средняя цена/г"]
+    rows = app.price_tree.get_children("")
+    assert row_values(rows[0]) == [
+        "Шаурма с курицей", "0,714 ₽/г", "1,000 ₽/г", "", "0,857 ₽/г",
+    ]
+    assert row_values(rows[1]) == [
+        "Пицца Пепперони", "1,000 ₽/г", "1,000 ₽/г", "", "1,000 ₽/г",
+    ]
+    assert "за грамм" in app.price_hint_var.get()
+
+    # обратно на абсолютные цены
+    app.price_mode_var.set(model.PRICE_MODE_PRICE)
+    app._on_price_mode_changed()
+    headers, _ = displayed(app)
+    assert headers[-1] == "Средняя цена"
+
+
+def test_prices_tab_sorting_follows_mode(tk_root, tmp_settings):
+    write_report(tmp_settings)
+    app = gui_app.CafeParserApp(tk_root, tmp_settings)
+    rows = app.price_tree.get_children("")
+
+    # сортировка по абсолютной цене: Бета 250 → Гамма 280 → Альфа 300
+    app.price_tree.selection_set(rows[0])
+    app._on_price_select()
+    headers, _ = displayed(app)
+    assert headers == ["Блюдо", "Кафе Бета", "Кафе Гамма", "Кафе Альфа", "Средняя цена"]
+
+    # переключаем на цену за грамм — сортировка по относительной цене: Бета 0,714 → Альфа 1,000 → Гамма без веса
+    app.price_mode_var.set(model.PRICE_MODE_PER_GRAM)
+    app._on_price_mode_changed()
+    headers, row_values = displayed(app)
+    assert headers == ["Блюдо", "Кафе Бета", "Кафе Альфа", "Кафе Гамма", "Средняя цена/г"]
+    assert app.price_sort_var.get() == "Шаурма с курицей"
+    rows = app.price_tree.get_children("")
+    assert row_values(rows[0]) == [
+        "Шаурма с курицей", "0,714 ₽/г", "1,000 ₽/г", "", "0,857 ₽/г",
+    ]
+    assert "за грамм" in app.price_hint_var.get()
+
+    # обратно на абсолютные — порядок снова по абсолютной цене
+    app.price_mode_var.set(model.PRICE_MODE_PRICE)
+    app._on_price_mode_changed()
+    headers, _ = displayed(app)
+    assert headers == ["Блюдо", "Кафе Бета", "Кафе Гамма", "Кафе Альфа", "Средняя цена"]
+    assert app.price_sort_var.get() == "Шаурма с курицей"

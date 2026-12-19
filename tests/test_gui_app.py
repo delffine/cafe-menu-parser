@@ -280,3 +280,89 @@ def test_app_refuses_menu_source_without_ai_config(tk_root, tmp_path, monkeypatc
     app.start_parsing()
     assert "PLUSVIBE" in shown["err"] or "ИИ" in shown["err"]
     assert app._worker is None
+
+
+def test_app_switches_source_files(tk_root, tmp_settings):
+    (tmp_settings.project_root / "groups.txt").write_text("surfcoffee\n", encoding="utf-8")
+    (tmp_settings.project_root / "groups_2.txt").write_text("https://coffee.test/menu\n", encoding="utf-8")
+    app = gui_app.CafeParserApp(tk_root, tmp_settings)
+    assert list(app.groups_file_combo["values"]) == ["groups.txt", "groups_2.txt"]
+    assert app.groups_file_var.get() == "groups.txt"
+    assert app.groups_text.get("1.0", "end").strip() == "surfcoffee"
+
+    app.groups_file_var.set("groups_2.txt")
+    app._on_groups_file_selected()
+    assert app.groups_text.get("1.0", "end").strip() == "https://coffee.test/menu"
+    assert "groups_2.txt" in app.save_groups_button.cget("text")
+
+    app.groups_text.insert("end", "\nhttps://second.test/menu\n")
+    app.save_groups_file()
+    saved = (tmp_settings.project_root / "groups_2.txt").read_text(encoding="utf-8")
+    assert "https://second.test/menu" in saved
+    # groups.txt не изменился
+    assert (tmp_settings.project_root / "groups.txt").read_text(encoding="utf-8").strip() == "surfcoffee"
+    app._refresh_groups_files()
+    assert app.groups_file_var.get() == "groups_2.txt"
+
+
+def test_app_full_cycle_parses_then_builds_rating(tk_root, tmp_path):
+    from cafeparser.config import Settings
+    from cafeparser.web import WebFetcher
+    from helpers import FakeAI
+
+    def page(title: str, price: str) -> str:
+        return (
+            f'<html><head><title>{title}</title>'
+            '<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Menu", '
+            '"hasMenuSection": [{"@type": "MenuSection", "name": "Кофе", "hasMenuItem": ['
+            f'{{"@type": "MenuItem", "name": "Латте", "offers": {{"price": "{price}", "priceCurrency": "RUB"}}}}'
+            ']}]}</script></head><body><h1>Меню</h1></body></html>'
+        )
+
+    pages = {"https://a.test/menu": page("Кафе А", "250"), "https://b.test/menu": page("Кафе Б", "300")}
+
+    def http_get(url, timeout):
+        body = pages.get(url)
+        if body is None:
+            return 404, {"content-type": "text/html; charset=utf-8"}, b"not found"
+        return 200, {"content-type": "text/html; charset=utf-8"}, body.encode("utf-8")
+
+    def fetcher_factory():
+        return WebFetcher(http_get=http_get, timeout=5.0, interval=0.0, max_retries=1, sleep=lambda s: None)
+
+    ai = FakeAI(common_dishes=[{"name": "Латте", "matches": {"a.test_menu": 1, "b.test_menu": 1}}])
+    settings = Settings(project_root=tmp_path)
+    app = gui_app.CafeParserApp(
+        tk_root, settings, web_fetcher_factory=fetcher_factory, ai_client_factory=lambda: ai
+    )
+    app.groups_text.delete("1.0", "end")
+    app.groups_text.insert("1.0", "https://a.test/menu\nhttps://b.test/menu\n")
+    app.start_full_cycle()
+    assert pump_until(
+        tk_root,
+        lambda: app._worker is None and app._stage2_worker is None and not app._full_cycle_active,
+        timeout=30.0,
+    ), "полный цикл не завершился"
+    tk_root.update()
+
+    log = app.log_text.get("1.0", "end")
+    assert "Полный цикл" in log
+    assert "Полный цикл завершён" in log
+    assert "Успешно: 2" in log
+    # этап 1 сохранил меню
+    assert (settings.menus_dir / "a.test_menu.json").exists()
+    assert (settings.menus_dir / "b.test_menu.json").exists()
+    # этап 2 запустился автоматически и построил рейтинг
+    assert (settings.reports_dir / "stage2_latest.json").is_file()
+    assert len(app.stage2_tree.get_children("")) == 2
+    assert len(app.price_tree.get_children("")) >= 1
+    assert app.status_var.get().startswith("Полный цикл завершён")
+    assert str(app.start_button.cget("state")) == "normal"
+    assert str(app.full_cycle_button.cget("state")) == "normal"
+    assert str(app.stop_button.cget("state")) == "disabled"
+
+
+def test_top_tab_renamed_to_rating(tk_root, tmp_settings):
+    app = gui_app.CafeParserApp(tk_root, tmp_settings)
+    assert app.notebook.tab(app.tab_top, "text").strip() == "Рейтинг"
+    assert app.notebook.tab(app.tab_prices, "text").strip() == "Цены"
