@@ -50,7 +50,7 @@ def test_cli_group_option_overrides_file(tmp_path: Path, tmp_settings, capsys):
     assert code == 0
     assert [p["group_id"] for p in http.calls_of("groups.getById")] == ["surfcoffee"]
     out = capsys.readouterr().out
-    assert "групп в задании — 1" in out
+    assert "заведений в задании — 1" in out
     data = json.loads((tmp_settings.menus_dir / "surfcoffee.json").read_text(encoding="utf-8"))
     assert data["stats"]["photos_downloaded"] == 0
 
@@ -87,7 +87,7 @@ def test_cli_empty_groups_file(tmp_path: Path, tmp_settings, capsys):
 
 
 def test_cli_invalid_entry_in_groups_file(tmp_path: Path, tmp_settings, capsys):
-    (tmp_path / "groups.txt").write_text("https://example.com/oops\n", encoding="utf-8")
+    (tmp_path / "groups.txt").write_text("плохое имя\n", encoding="utf-8")
     code = cli.main([], settings=tmp_settings)
     assert code == 2
     assert "списке групп" in capsys.readouterr().err

@@ -77,5 +77,12 @@ def test_parse_groups_text_empty_returns_empty_list():
 
 def test_parse_groups_text_reports_bad_entry():
     with pytest.raises(ValueError) as exc_info:
-        parse_groups_text("surfcoffee\nhttps://example.com/not_vk\n")
-    assert "not_vk" in str(exc_info.value) or "example.com" in str(exc_info.value)
+        parse_groups_text("surfcoffee\nплохое имя\n")
+    assert "плохое" in str(exc_info.value)
+
+
+def test_parse_groups_text_accepts_website_urls():
+    assert parse_groups_text("https://example.com/menu\nhttps://vk.com/surfcoffee\n") == [
+        "https://example.com/menu",
+        "surfcoffee",
+    ]

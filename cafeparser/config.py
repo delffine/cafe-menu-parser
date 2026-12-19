@@ -83,9 +83,14 @@ class Settings:
     vk_max_retries: int = 4
     vk_timeout: float = 30.0
     image_timeout: float = 30.0
+    web_timeout: float = 30.0
+    web_request_interval: float = 0.2
+    web_max_pages: int = 120
+    menu_max_pages: int = 30
     plusvibe_base_url: str = ""
     plusvibe_token: str = ""
     plusvibe_model: str = ""
+    plusvibe_vision_model: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "project_root", Path(self.project_root))
@@ -140,9 +145,14 @@ def load_settings(
         vk_max_retries=_to_int(get("VK_MAX_RETRIES", "4"), 4),
         vk_timeout=_to_float(get("VK_TIMEOUT", "30"), 30.0),
         image_timeout=_to_float(get("IMAGE_TIMEOUT", "30"), 30.0),
+        web_timeout=_to_float(get("WEB_TIMEOUT", "30"), 30.0),
+        web_request_interval=_to_float(get("WEB_REQUEST_INTERVAL", "0.2"), 0.2),
+        web_max_pages=_to_int(get("WEB_MAX_PAGES", "120"), 120),
+        menu_max_pages=_to_int(get("MENU_MAX_PAGES", "30"), 30),
         plusvibe_base_url=get("PLUSVIBE_BASE_URL"),
         plusvibe_token=get("PLUSVIBE_TOKEN"),
         plusvibe_model=get("PLUSVIBE_MODEL"),
+        plusvibe_vision_model=get("PLUSVIBE_VISION_MODEL"),
     )
 
 

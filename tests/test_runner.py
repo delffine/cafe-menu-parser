@@ -154,7 +154,7 @@ def test_run_stage1_skips_invalid_identifier_without_request(tmp_settings):
     http = FakeHTTP(default_routes())
     report = run_stage1(
         tmp_settings,
-        ["https://example.com/nope", "surfcoffee"],
+        ["плохое имя", "surfcoffee"],
         download_images=False,
         client=make_client(http),
     )

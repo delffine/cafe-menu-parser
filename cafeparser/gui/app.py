@@ -19,22 +19,30 @@ from tkinter import messagebox, ttk
 import tkinter as tk
 
 from ..config import ConfigError, Settings, TOKEN_HINT, load_settings, require_vk_token
-from ..groups import parse_groups_text
+from ..groups import parse_sources_text
 from ..logsetup import setup_logging
 from ..menu_parser import ProgressEvent
-from ..runner import run_stage1
+from ..runner import AI_NOT_CONFIGURED_MESSAGE, ai_configured, run_stage1
 from ..stage2.comparator import Stage2Options, run_stage2
 from ..stage2.report import save_report as save_stage2_report
 from ..vk_client import VKAuthError, VKMethodUnavailableError
 from . import model
 
-APP_TITLE = "Парсер меню кафе — ВКонтакте"
+APP_TITLE = "Парсер меню кафе — ВКонтакте и сайты"
 PHOTO_W, PHOTO_H = 360, 280
 LOG_MAX_LINES = 5000
 
 DEFAULT_GROUPS_TEXT = (
-    "# Список сообществ ВКонтакте (по одному в строке): ссылка, короткое имя или id.\n"
-    "# Примеры: https://vk.com/name, vk.com/name, name, @name, 464371\n"
+    "# Список заведений и источников (по одному заведению — обычная строка или секция [Название]).\n"
+    "# Обычная строка: сообщество ВК, сайт с меню или файл меню (картинка/PDF).\n"
+    "# Примеры строк: https://vk.com/name, vk.com/name, name, @name, 464371\n"
+    "#                 https://shef-lavash.ru/products, menu_pic/na_ogne_1.jpg\n"
+    "# Заведение с несколькими источниками (меню объединяются):\n"
+    "#   [На огне]\n"
+    "#   vk = https://vk.ru/na_ogne\n"
+    "#   web = https://na-ogne.com/\n"
+    "#   menu = menu_pic/na_ogne_1.jpg\n"
+    "#   menu = menu_pic/na_ogne_2.jpg\n"
 )
 
 
@@ -64,12 +72,13 @@ def _enable_dpi_awareness() -> None:
 class CafeParserApp:
     """Главное окно приложения."""
 
-    def __init__(self, root: tk.Tk, settings: Settings, *, client_factory=None, fetch_bytes=None, ai_client_factory=None):
+    def __init__(self, root: tk.Tk, settings: Settings, *, client_factory=None, fetch_bytes=None, ai_client_factory=None, web_fetcher_factory=None):
         self.root = root
         self.settings = settings
         self._client_factory = client_factory
         self._fetch_bytes = fetch_bytes
         self._ai_client_factory = ai_client_factory
+        self._web_fetcher_factory = web_fetcher_factory
         self._queue: queue.Queue = queue.Queue()
         self._worker: threading.Thread | None = None
         self._stop_event = threading.Event()
@@ -122,7 +131,7 @@ class CafeParserApp:
         frame = self.tab_parse
         ttk.Label(
             frame,
-            text="Сообщества ВКонтакте для парсинга (по одному в строке: ссылка, короткое имя или id):",
+            text="Заведения и источники (по одному заведению в строке: ВК, сайт или файл меню; секция [Название] — несколько источников):",
         ).pack(anchor="w")
 
         editor_frame = ttk.Frame(frame)
@@ -137,7 +146,7 @@ class CafeParserApp:
         opts.pack(fill="x", pady=(0, 8))
         self.download_images_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(opts, text="Скачивать фотографии блюд", variable=self.download_images_var).pack(side="left")
-        ttk.Label(opts, text="   Лимит товаров на группу:").pack(side="left", padx=(18, 0))
+        ttk.Label(opts, text="   Лимит блюд на заведение:").pack(side="left", padx=(18, 0))
         self.limit_var = tk.StringVar(value="")
         ttk.Entry(opts, textvariable=self.limit_var, width=7).pack(side="left", padx=(4, 0))
         ttk.Label(opts, text="(пусто — без лимита)").pack(side="left", padx=(4, 0))
@@ -345,14 +354,14 @@ class CafeParserApp:
         if self._worker is not None and self._worker.is_alive():
             return
         try:
-            identifiers = parse_groups_text(self.groups_text.get("1.0", "end"))
+            tasks = parse_sources_text(self.groups_text.get("1.0", "end"))
         except ValueError as exc:
             self._append_log(f"Ошибка в списке групп: {exc}", "error")
             messagebox.showerror(APP_TITLE, f"Ошибка в списке групп:\n{exc}")
             return
-        if not identifiers:
-            self._append_log("Список групп пуст — добавьте хотя бы одно сообщество.", "warn")
-            messagebox.showwarning(APP_TITLE, "Список групп пуст — добавьте хотя бы одно сообщество.")
+        if not tasks:
+            self._append_log("Список групп пуст — добавьте хотя бы одно заведение.", "warn")
+            messagebox.showwarning(APP_TITLE, "Список групп пуст — добавьте хотя бы одно заведение.")
             return
         limit: int | None = None
         limit_raw = self.limit_var.get().strip()
@@ -364,11 +373,18 @@ class CafeParserApp:
             if limit < 1:
                 messagebox.showerror(
                     APP_TITLE,
-                    "Лимит товаров должен быть положительным целым числом (или оставьте поле пустым).",
+                    "Лимит блюд должен быть положительным целым числом (или оставьте поле пустым).",
                 )
                 return
         try:
-            require_vk_token(self.settings)
+            if any(task.has_kind("vk") for task in tasks):
+                require_vk_token(self.settings)
+            if (
+                any(task.has_kind("menu") for task in tasks)
+                and self._ai_client_factory is None
+                and not ai_configured(self.settings)
+            ):
+                raise ConfigError(AI_NOT_CONFIGURED_MESSAGE)
         except ConfigError as exc:
             self._append_log(f"Ошибка конфигурации: {exc}", "error")
             messagebox.showerror(APP_TITLE, f"Ошибка конфигурации:\n{exc}")
@@ -380,21 +396,21 @@ class CafeParserApp:
 
         download_images = bool(self.download_images_var.get())
         self._stop_event.clear()
-        self._group_total = len(identifiers)
+        self._group_total = len(tasks)
         self._groups_started = 0
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.status_var.set(f"Парсинг: 0 из {self._group_total}")
         self._append_log("─" * 72, "info")
         self._append_log(
-            f"Запуск парсинга: групп — {len(identifiers)}, фото — "
+            f"Запуск парсинга: заведений — {len(tasks)}, фото — "
             f"{'скачивать' if download_images else 'не скачивать'}, "
-            f"лимит товаров — {limit if limit is not None else 'без лимита'}",
+            f"лимит блюд — {limit if limit is not None else 'без лимита'}",
             "head",
         )
         self._worker = threading.Thread(
             target=self._worker_main,
-            args=(identifiers, download_images, limit),
+            args=(tasks, download_images, limit),
             daemon=True,
         )
         self._worker.start()
@@ -406,7 +422,7 @@ class CafeParserApp:
             self._append_log("Запрошена остановка — завершаем текущее блюдо…", "warn")
             self.status_var.set("Остановка…")
 
-    def _worker_main(self, identifiers: list[str], download_images: bool, limit: int | None) -> None:
+    def _worker_main(self, identifiers, download_images: bool, limit: int | None) -> None:
         def on_event(event: ProgressEvent) -> None:
             self._queue.put(("event", event))
             if self._stop_event.is_set():
@@ -414,6 +430,8 @@ class CafeParserApp:
 
         try:
             client = self._client_factory() if self._client_factory else None
+            web_fetcher = self._web_fetcher_factory() if self._web_fetcher_factory else None
+            ai_client = self._ai_client_factory() if self._ai_client_factory else None
             report = run_stage1(
                 self.settings,
                 identifiers,
@@ -422,6 +440,8 @@ class CafeParserApp:
                 on_event=on_event,
                 client=client,
                 fetch_bytes=self._fetch_bytes,
+                web_fetcher=web_fetcher,
+                ai_client=ai_client,
             )
             self._queue.put(("finished", report))
         except ParsingCancelled:
@@ -463,7 +483,7 @@ class CafeParserApp:
             for index, res in enumerate(report.results, start=1):
                 if res.status == "ok":
                     line = (
-                        f"  {index}. OK   {res.venue_name} ({res.identifier}): товаров {res.dishes}, "
+                        f"  {index}. OK   {res.venue_name} ({res.identifier}): блюд {res.dishes}, "
                         f"фото скачано {res.photos_downloaded}"
                     )
                     if res.photos_failed:
@@ -689,7 +709,11 @@ class CafeParserApp:
         description = str(dish.get("description") or "").strip()
         self._set_text(self.desc_text, description or "Описание отсутствует")
         url = str(dish.get("url") or "")
-        self.link_button.configure(state="normal" if url else "disabled")
+        is_vk = "vk.com/" in url or "vk.ru/" in url
+        self.link_button.configure(
+            text="Открыть товар в ВК" if is_vk else "Открыть на сайте",
+            state="normal" if url else "disabled",
+        )
         self.link_var.set(url)
         self._show_photo(0)
 
@@ -906,7 +930,8 @@ def _live_vk_probe(settings: Settings) -> dict:
 
     identifiers: list[str] = []
     try:
-        identifiers = parse_groups_text(settings.groups_file.read_text(encoding="utf-8-sig"))
+        tasks = parse_sources_text(settings.groups_file.read_text(encoding="utf-8-sig"))
+        identifiers = [source.value for task in tasks for source in task.sources if source.kind == "vk"]
     except (OSError, ValueError):
         pass
     identifier = identifiers[0] if identifiers else "shef_lavash"

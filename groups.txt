@@ -1,14 +1,23 @@
-# Список сообществ ВКонтакте для парсинга меню.
-# По одному на строку. Допустимые форматы:
-#   https://vk.com/surfcoffee
-#   vk.com/surfcoffee
-#   surfcoffee
-#   @surfcoffee
-#   https://vk.com/public464371  (или club464371, или числовой id)
-# Строки, начинающиеся с #, игнорируются.
+# Заведение с несколькими источниками: секция [Название], строки vk / web / menu.
+# Меню успешных источников объединяются в один файл (дубли блюд склеиваются).
 
-https://vk.ru/shef_lavash
-https://vk.ru/dostavka_eda_goodzone
-https://vk.ru/mitsuri163
-https://vk.ru/arigatosyzran
-https://vk.ru/12znakov63
+[Good Zone]
+vk = https://vk.ru/dostavka_eda_goodzone
+
+[Мицури]
+vk = https://vk.ru/mitsuri163
+
+[Аригато]
+vk = https://vk.ru/arigatosyzran
+
+[12 знаков]
+vk = https://vk.ru/12znakov63
+
+[Шеф лаваш]
+vk = https://vk.ru/shef_lavash
+web = https://shef-lavash.ru/products
+
+[На огне]
+web = https://na-ogne.com/
+menu = menu_pic/na_ogne_1.jpg
+menu = menu_pic/na_ogne_2.jpg

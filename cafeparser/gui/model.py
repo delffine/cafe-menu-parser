@@ -188,7 +188,9 @@ def dish_details(dish: dict[str, Any]) -> list[tuple[str, str]]:
         rows.append(("Вес", f"{dish['weight']} г"))
     availability = str(dish.get("availability") or "available")
     rows.append(("Наличие", AVAILABILITY_LABELS.get(availability, availability)))
-    rows.append(("Ссылка ВК", str(dish.get("url") or "—")))
+    url = str(dish.get("url") or "")
+    is_vk_url = "vk.com/" in url or "vk.ru/" in url
+    rows.append(("Ссылка ВК" if (not url or is_vk_url) else "Ссылка", url or "—"))
     if dish.get("id") is not None:
         rows.append(("ID товара", str(dish.get("id"))))
     return rows

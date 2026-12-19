@@ -66,6 +66,9 @@ def main() -> int:
         "--exclude-module", "pytest",
         "--exclude-module", "setuptools",
         "--exclude-module", "pip",
+        # PDF рендерится через pypdfium2; тяжёлый PyMuPDF в сборку не включаем
+        "--exclude-module", "pymupdf",
+        "--exclude-module", "fitz",
     ]
     if icon_ok:
         args += ["--icon", str(ICON)]

@@ -159,7 +159,7 @@ def test_app_parsing_reports_bad_groups_text(tk_root, tmp_settings, monkeypatch)
     shown = {}
     monkeypatch.setattr(gui_app.messagebox, "showerror", lambda title, msg: shown.setdefault("err", msg))
     app.groups_text.delete("1.0", "end")
-    app.groups_text.insert("1.0", "https://example.com/nope\n")
+    app.groups_text.insert("1.0", "плохое имя\n")
     app.start_parsing()
     assert "err" in shown
     assert "Ошибка в списке групп" in app.log_text.get("1.0", "end")
@@ -193,3 +193,90 @@ def test_self_test_writes_report(tk_root, tmp_settings):
     assert report["dish_rows"] == 3
     assert report["selected_dish"] in ("Вода", "Латте", "Чизкейк")
     assert report["photo_loaded"] is (report["selected_dish"] == "Латте")
+
+
+def test_app_parses_website_without_vk_token(tk_root, tmp_path):
+    from cafeparser.config import Settings
+    from cafeparser.web import WebFetcher
+
+    settings = Settings(project_root=tmp_path)  # без токена ВК
+    html = (
+        '<html><head><title>Кофейня</title>'
+        '<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Menu", '
+        '"hasMenuSection": [{"@type": "MenuSection", "name": "Кофе", "hasMenuItem": ['
+        '{"@type": "MenuItem", "name": "Латте", "offers": {"price": "250", "priceCurrency": "RUB"}}'
+        ']}]}</script></head><body><h1>Меню</h1></body></html>'
+    )
+
+    def http_get(url, timeout):
+        return 200, {"content-type": "text/html; charset=utf-8"}, html.encode("utf-8")
+
+    def fetcher_factory():
+        return WebFetcher(http_get=http_get, timeout=5.0, interval=0.0, max_retries=1, sleep=lambda s: None)
+
+    app = gui_app.CafeParserApp(tk_root, settings, web_fetcher_factory=fetcher_factory)
+    app.groups_text.delete("1.0", "end")
+    app.groups_text.insert("1.0", "https://coffee.test/menu\n")
+    app.start_parsing()
+    assert pump_until(tk_root, lambda: app._worker is None, timeout=15.0), "парсинг сайта не завершился"
+    tk_root.update()
+
+    log = app.log_text.get("1.0", "end")
+    assert "ИТОГ:" in log and "Успешно: 1" in log
+    assert (settings.menus_dir / "coffee.test_menu.json").exists()
+    assert any(v.name == "Кофейня" for v in app._venues)
+
+    dish_iid = next(i for i, (k, _d) in app._tree_items.items() if k == "dish")
+    app.tree.selection_set(dish_iid)
+    app._on_tree_select()
+    assert "Ссылка: https://coffee.test/menu" in app.meta_var.get()
+    assert app.link_button.cget("text") == "Открыть на сайте"
+    assert str(app.link_button.cget("state")) == "normal"
+
+
+def test_app_parses_menu_image_with_ai(tk_root, tmp_path):
+    from cafeparser.config import Settings
+    from PIL import Image
+
+    (tmp_path / "menu_pic").mkdir()
+    Image.new("RGB", (600, 400), (210, 200, 190)).save(tmp_path / "menu_pic" / "menu.jpg", "JPEG")
+
+    class FakeAI:
+        model = "fake-vision"
+
+        def __init__(self):
+            self.calls = 0
+
+        def chat(self, messages, **kwargs):
+            self.calls += 1
+            return ('{"venue_name": "Кафе Пик", "dishes": ['
+                    '{"section": "Супы", "title": "Борщ", "price": 300, "weight": 350}]}')
+
+    settings = Settings(project_root=tmp_path)  # без токена ВК
+    ai = FakeAI()
+    app = gui_app.CafeParserApp(tk_root, settings, ai_client_factory=lambda: ai)
+    app.groups_text.delete("1.0", "end")
+    app.groups_text.insert("1.0", "[Кафе Пик]\nmenu = menu_pic/menu.jpg\n")
+    app.start_parsing()
+    assert pump_until(tk_root, lambda: app._worker is None, timeout=15.0), "парсинг картинки не завершился"
+    tk_root.update()
+
+    log = app.log_text.get("1.0", "end")
+    assert "ИТОГ:" in log and "Успешно: 1" in log and "Кафе Пик" in log
+    assert ai.calls == 1
+    assert (settings.menus_dir / "kafe_pik.json").exists()
+    assert any(v.name == "Кафе Пик" for v in app._venues)
+
+
+def test_app_refuses_menu_source_without_ai_config(tk_root, tmp_path, monkeypatch):
+    from cafeparser.config import Settings
+
+    settings = Settings(project_root=tmp_path)  # PLUSVIBE_* не заданы
+    app = gui_app.CafeParserApp(tk_root, settings)
+    shown = {}
+    monkeypatch.setattr(gui_app.messagebox, "showerror", lambda title, msg: shown.setdefault("err", msg))
+    app.groups_text.delete("1.0", "end")
+    app.groups_text.insert("1.0", "menu = menu_pic/menu.jpg\n")
+    app.start_parsing()
+    assert "PLUSVIBE" in shown["err"] or "ИИ" in shown["err"]
+    assert app._worker is None

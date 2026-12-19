@@ -90,6 +90,8 @@ class VenueMenu:
     photos_downloaded: int = 0
     photos_failed: int = 0
     warnings: list[str] = field(default_factory=list)
+    # Описание источника данных; None — источник по умолчанию (ВК, market.get).
+    source: dict[str, Any] | None = None
 
     def stats(self) -> dict[str, int]:
         return {
@@ -103,15 +105,16 @@ class VenueMenu:
         }
 
     def to_dict(self) -> dict[str, Any]:
+        source = self.source if self.source is not None else {
+            "api": "vk",
+            "method": "market.get",
+            "api_version": self.api_version,
+            "group_input": self.group_input,
+        }
         return {
             "schema_version": SCHEMA_VERSION,
             "parsed_at": self.parsed_at,
-            "source": {
-                "api": "vk",
-                "method": "market.get",
-                "api_version": self.api_version,
-                "group_input": self.group_input,
-            },
+            "source": source,
             "venue": self.venue.to_dict(),
             "albums": list(self.albums),
             "stats": self.stats(),
